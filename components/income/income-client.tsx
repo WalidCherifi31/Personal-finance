@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/cn";
+import { AllocationRulesEditor } from "./allocation-rules-editor";
 
 export interface IncomeTypeListItem {
   id: string;
@@ -12,9 +13,16 @@ export interface IncomeTypeListItem {
   totalPercentage: string;
   boxCount: number;
   isComplete: boolean;
+  rules: { financialBoxId: string; percentage: string }[];
 }
 
-export function IncomeClient({ incomeTypes }: { incomeTypes: IncomeTypeListItem[] }) {
+export function IncomeClient({
+  incomeTypes,
+  activeBoxes,
+}: {
+  incomeTypes: IncomeTypeListItem[];
+  activeBoxes: { id: string; name: string }[];
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(incomeTypes[0]?.id ?? null);
 
   return (
@@ -69,15 +77,24 @@ export function IncomeClient({ incomeTypes }: { incomeTypes: IncomeTypeListItem[
             ))}
           </div>
 
-          <div className="rounded-2xl border border-border-subtle p-4">
-            {selectedId ? (
-              <p className="text-text-secondary">
-                Allocation rules editor arrives in Task 8.
-              </p>
-            ) : (
+          {selectedId ? (
+            (() => {
+              const selected = incomeTypes.find((t) => t.id === selectedId)!;
+              return (
+                <AllocationRulesEditor
+                  key={selected.id}
+                  incomeTypeId={selected.id}
+                  incomeTypeName={selected.name}
+                  initialRules={selected.rules}
+                  activeBoxes={activeBoxes}
+                />
+              );
+            })()
+          ) : (
+            <div className="rounded-2xl border border-border-subtle p-4">
               <p className="text-text-secondary">Select an income type to view its rules.</p>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -8,11 +8,17 @@ export default async function IncomePage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/sign-in");
 
-  const incomeTypes = await prisma.incomeType.findMany({
-    where: { userId: session.user.id },
-    include: { allocationRules: true },
-    orderBy: { createdAt: "asc" },
-  });
+  const [incomeTypes, activeBoxes] = await Promise.all([
+    prisma.incomeType.findMany({
+      where: { userId: session.user.id },
+      include: { allocationRules: true },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.financialBox.findMany({
+      where: { userId: session.user.id, status: "ACTIVE" },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
   const items: IncomeTypeListItem[] = incomeTypes.map((type) => {
     const total = type.allocationRules.reduce(
@@ -26,8 +32,17 @@ export default async function IncomePage() {
       totalPercentage: total.toString(),
       boxCount: type.allocationRules.length,
       isComplete: total.equals(new Prisma.Decimal(100)),
+      rules: type.allocationRules.map((rule) => ({
+        financialBoxId: rule.financialBoxId,
+        percentage: rule.percentage.toString(),
+      })),
     };
   });
 
-  return <IncomeClient incomeTypes={items} />;
+  return (
+    <IncomeClient
+      incomeTypes={items}
+      activeBoxes={activeBoxes.map((box) => ({ id: box.id, name: box.name }))}
+    />
+  );
 }
