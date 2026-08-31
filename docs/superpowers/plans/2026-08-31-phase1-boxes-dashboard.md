@@ -1238,6 +1238,14 @@ vi.mock("@/auth", () => ({
   auth: vi.fn(),
 }));
 
+// next/cache's revalidatePath throws "Invariant: static generation store missing"
+// outside a real Next.js request context — mock it so these actions are testable
+// in a plain Vitest environment. This mock covers the whole file, including the
+// actions Task 9 appends here later.
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+}));
+
 import { auth } from "@/auth";
 import { createBoxAction, updateBoxAction } from "./actions";
 
