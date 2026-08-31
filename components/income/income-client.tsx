@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/cn";
 import { formatAmount } from "@/lib/money";
 import { AllocationRulesEditor } from "./allocation-rules-editor";
+import { IncomeTypeFormDrawer } from "./income-type-form-drawer";
 
 export interface IncomeTypeListItem {
   id: string;
@@ -35,6 +36,7 @@ export function IncomeClient({
   transactionsByIncomeTypeId: Record<string, TransactionItem[]>;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(incomeTypes[0]?.id ?? null);
+  const [newTypeDrawerOpen, setNewTypeDrawerOpen] = useState(false);
 
   return (
     <div className="flex flex-col gap-6">
@@ -44,7 +46,9 @@ export function IncomeClient({
           <p className="mt-1 text-text-secondary">Manage income types and their allocation rules.</p>
         </div>
         <div className="flex gap-3">
-          <Button variant="secondary">New income type</Button>
+          <Button variant="secondary" onClick={() => setNewTypeDrawerOpen(true)}>
+            New income type
+          </Button>
           <Button>Add income</Button>
         </div>
       </div>
@@ -53,7 +57,7 @@ export function IncomeClient({
         <EmptyState
           icon="circle-dollar-sign"
           message="No income types yet — create your first one"
-          action={<Button>New income type</Button>}
+          action={<Button onClick={() => setNewTypeDrawerOpen(true)}>New income type</Button>}
         />
       ) : (
         <div className="grid grid-cols-[340px_1fr] gap-4">
@@ -134,6 +138,8 @@ export function IncomeClient({
           )}
         </div>
       )}
+
+      <IncomeTypeFormDrawer open={newTypeDrawerOpen} onClose={() => setNewTypeDrawerOpen(false)} />
     </div>
   );
 }
