@@ -11,8 +11,9 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
+import { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
-import { createIncomeTypeAction } from "./actions";
+import { createIncomeTypeAction, saveAllocationRulesAction } from "./actions";
 
 async function createTestUser(email = "income-test@example.com") {
   return prisma.user.create({
@@ -52,6 +53,152 @@ describe("createIncomeTypeAction", () => {
     expect(result?.error).toBeTruthy();
     await expect(
       prisma.incomeType.findFirst({ where: { userId: user.id } }),
+    ).resolves.toBeNull();
+  });
+});
+
+function rulesFormData(rules: { financialBoxId: string; percentage: string }[]) {
+  const fd = new FormData();
+  fd.set("rules", JSON.stringify(rules));
+  return fd;
+}
+
+describe("saveAllocationRulesAction", () => {
+  afterEach(resetDb);
+
+  async function setup() {
+    const user = await createTestUser();
+    vi.mocked(auth).mockResolvedValue({ user: { id: user.id } } as never);
+    const incomeType = await prisma.incomeType.create({ data: { userId: user.id, name: "Salary" } });
+    const boxA = await prisma.financialBox.create({ data: { userId: user.id, name: "Box A" } });
+    const boxB = await prisma.financialBox.create({ data: { userId: user.id, name: "Box B" } });
+    return { user, incomeType, boxA, boxB };
+  }
+
+  it("saves a rule set that sums to exactly 100%", async () => {
+    const { incomeType, boxA, boxB } = await setup();
+
+    const result = await saveAllocationRulesAction(
+      incomeType.id,
+      undefined,
+      rulesFormData([
+        { financialBoxId: boxA.id, percentage: "60.00" },
+        { financialBoxId: boxB.id, percentage: "40.00" },
+      ]),
+    );
+
+    expect(result).toBeUndefined();
+    const rules = await prisma.incomeAllocationRule.findMany({ where: { incomeTypeId: incomeType.id } });
+    expect(rules).toHaveLength(2);
+    const total = rules.reduce((sum, r) => sum.add(r.percentage), new Prisma.Decimal(0));
+    expect(total.toString()).toBe("100");
+  });
+
+  it("rejects a rule set that doesn't sum to exactly 100%", async () => {
+    const { incomeType, boxA } = await setup();
+
+    const result = await saveAllocationRulesAction(
+      incomeType.id,
+      undefined,
+      rulesFormData([{ financialBoxId: boxA.id, percentage: "70.00" }]),
+    );
+
+    expect(result?.error).toBeTruthy();
+    await expect(
+      prisma.incomeAllocationRule.findFirst({ where: { incomeTypeId: incomeType.id } }),
+    ).resolves.toBeNull();
+  });
+
+  it("rejects a rule referencing an archived box", async () => {
+    const { incomeType, boxA, boxB } = await setup();
+    await prisma.financialBox.update({ where: { id: boxB.id }, data: { status: "ARCHIVED" } });
+
+    const result = await saveAllocationRulesAction(
+      incomeType.id,
+      undefined,
+      rulesFormData([
+        { financialBoxId: boxA.id, percentage: "50.00" },
+        { financialBoxId: boxB.id, percentage: "50.00" },
+      ]),
+    );
+
+    expect(result?.error).toBeTruthy();
+    await expect(
+      prisma.incomeAllocationRule.findFirst({ where: { incomeTypeId: incomeType.id } }),
+    ).resolves.toBeNull();
+  });
+
+  it("rejects a rule referencing a box owned by a different user", async () => {
+    const { incomeType, boxA } = await setup();
+    const otherUser = await createTestUser("other-user@example.com");
+    const otherBox = await prisma.financialBox.create({ data: { userId: otherUser.id, name: "Not mine" } });
+
+    const result = await saveAllocationRulesAction(
+      incomeType.id,
+      undefined,
+      rulesFormData([
+        { financialBoxId: boxA.id, percentage: "50.00" },
+        { financialBoxId: otherBox.id, percentage: "50.00" },
+      ]),
+    );
+
+    expect(result?.error).toBeTruthy();
+    await expect(
+      prisma.incomeAllocationRule.findFirst({ where: { incomeTypeId: incomeType.id } }),
+    ).resolves.toBeNull();
+  });
+
+  it("replaces an existing rule set cleanly without touching past allocation snapshots", async () => {
+    const { user, incomeType, boxA, boxB } = await setup();
+    await saveAllocationRulesAction(
+      incomeType.id,
+      undefined,
+      rulesFormData([{ financialBoxId: boxA.id, percentage: "100.00" }]),
+    );
+    const incomeTransaction = await prisma.incomeTransaction.create({
+      data: { userId: user.id, incomeTypeId: incomeType.id, amount: "100.000", date: new Date() },
+    });
+    await prisma.incomeAllocation.create({
+      data: {
+        incomeTransactionId: incomeTransaction.id,
+        financialBoxId: boxA.id,
+        percentage: "100.00",
+        amount: "100.000",
+      },
+    });
+
+    const result = await saveAllocationRulesAction(
+      incomeType.id,
+      undefined,
+      rulesFormData([
+        { financialBoxId: boxA.id, percentage: "50.00" },
+        { financialBoxId: boxB.id, percentage: "50.00" },
+      ]),
+    );
+
+    expect(result).toBeUndefined();
+    const rules = await prisma.incomeAllocationRule.findMany({ where: { incomeTypeId: incomeType.id } });
+    expect(rules).toHaveLength(2);
+    const pastAllocation = await prisma.incomeAllocation.findFirstOrThrow({
+      where: { incomeTransactionId: incomeTransaction.id },
+    });
+    expect(pastAllocation.percentage.toString()).toBe("100");
+  });
+
+  it("refuses to save rules for an income type owned by a different user", async () => {
+    const { incomeType, boxA } = await setup();
+    const attacker = await createTestUser("attacker@example.com");
+    vi.mocked(auth).mockResolvedValue({ user: { id: attacker.id } } as never);
+
+    const result = await saveAllocationRulesAction(
+      incomeType.id,
+      undefined,
+      rulesFormData([{ financialBoxId: boxA.id, percentage: "100.00" }]),
+    );
+
+    expect(result?.error).toBeTruthy();
+    await expect(
+      prisma.incomeAllocationRule.findFirst({ where: { incomeTypeId: incomeType.id } }),
     ).resolves.toBeNull();
   });
 });
