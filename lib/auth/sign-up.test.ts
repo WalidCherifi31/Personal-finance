@@ -34,4 +34,33 @@ describe("createUser", () => {
       }),
     ).rejects.toThrow(EmailAlreadyRegisteredError);
   });
+
+  it("normalizes email casing and whitespace before storing it", async () => {
+    const user = await createUser({
+      name: "Noura Al-Sabah",
+      email: "  Noura@Example.com  ",
+      password: "s3cret-password",
+    });
+
+    expect(user.email).toBe("noura@example.com");
+
+    const stored = await prisma.user.findUnique({ where: { email: "noura@example.com" } });
+    expect(stored).not.toBeNull();
+  });
+
+  it("rejects a duplicate email that only differs by case", async () => {
+    await createUser({
+      name: "Noura Al-Sabah",
+      email: "noura@example.com",
+      password: "s3cret-password",
+    });
+
+    await expect(
+      createUser({
+        name: "Someone Else",
+        email: "Noura@Example.com",
+        password: "another-password",
+      }),
+    ).rejects.toThrow(EmailAlreadyRegisteredError);
+  });
 });

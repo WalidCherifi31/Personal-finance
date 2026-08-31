@@ -1,3 +1,7 @@
+/* The Google Fonts @import MUST come first: @import "tailwindcss" gets inlined into a large
+   ruleset in place, and CSS requires every @import to precede all non-import rules — an
+   @import after Tailwind's expanded output violates that and 500s under Turbopack's dev
+   server (even though `next build` tolerated it). */
 @import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap");
 @import "tailwindcss";
 

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { normalizeEmail } from "./normalize-email";
 import { hashPassword } from "./password";
 
 export class EmailAlreadyRegisteredError extends Error {
@@ -13,12 +14,14 @@ export async function createUser(input: {
   email: string;
   password: string;
 }) {
-  const existing = await prisma.user.findUnique({ where: { email: input.email } });
+  const email = normalizeEmail(input.email);
+
+  const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) throw new EmailAlreadyRegisteredError();
 
   const passwordHash = await hashPassword(input.password);
   return prisma.user.create({
-    data: { name: input.name, email: input.email, passwordHash },
+    data: { name: input.name, email, passwordHash },
     select: { id: true, name: true, email: true },
   });
 }

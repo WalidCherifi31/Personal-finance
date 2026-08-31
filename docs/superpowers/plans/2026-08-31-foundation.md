@@ -78,6 +78,12 @@ Edit `package.json`, adding to `"scripts"`:
 }
 ```
 
+> **Deviation from this sample (added during the Phase 0 final-review fix wave):** the shipped
+> `package.json` does NOT keep the `"prisma": { "seed": ... }` block shown above — Prisma 7's
+> `prisma db seed` CLI silently ignores it and instead requires a `migrations.seed` string in
+> `prisma.config.ts` (see Task 4's `prisma.config.ts` deviation note above). The seed command
+> configuration lives there instead; the `db:seed` npm script itself is unchanged.
+
 - [ ] **Step 4: Create `docker-compose.yml`**
 
 ```yaml
@@ -863,6 +869,14 @@ model FinancialTransaction {
 }
 ```
 
+> **Deviation from this sample:** the shipped `prisma/schema.prisma` does NOT include a
+> `url = env("DATABASE_URL")` line in the `datasource` block above. Prisma 7.10.0 (pinned in
+> Task 1) rejects `datasource.url` in `schema.prisma` when a driver adapter is in use for
+> Migrate, so the datasource URL instead lives in `prisma.config.ts` (see Step 4 below for the
+> matching `lib/db.ts` deviation). The public interface is unchanged — see
+> `.superpowers/sdd/2026-08-31-foundation/progress.md` for the full "why" and cost-if-wrong
+> analysis.
+
 - [ ] **Step 2: Generate the initial migration against the dev database**
 
 ```bash
@@ -894,6 +908,15 @@ if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
 }
 ```
+
+> **Deviation from this sample:** the shipped `lib/db.ts` does NOT call a bare
+> `new PrismaClient()`. Prisma 7.10.0 requires a driver adapter at runtime, so the shipped code
+> constructs `new PrismaPg({ connectionString: process.env.DATABASE_URL })` from
+> `@prisma/adapter-pg` and passes it as `new PrismaClient({ adapter })`. Combined with the
+> `datasource.url` removal noted above, these are the two Prisma-7-forced deviations from this
+> plan's code samples — both confined to `lib/db.ts` + `prisma.config.ts`, with the exported
+> `prisma` singleton's public interface unchanged. See
+> `.superpowers/sdd/2026-08-31-foundation/progress.md` for the full "why".
 
 - [ ] **Step 5: Write the failing connectivity test**
 

@@ -33,4 +33,19 @@ describe("verifyCredentials", () => {
 
     expect(result).toBeNull();
   });
+
+  it("matches an email case-insensitively and ignores surrounding whitespace", async () => {
+    // Stored email is normalized (lowercase) the way `createUser` always
+    // stores it in practice — Postgres string equality is case-sensitive,
+    // so this test proves `verifyCredentials` normalizes the *input* before
+    // looking it up, not that Postgres itself is case-insensitive.
+    const passwordHash = await hashPassword("s3cret-password");
+    await prisma.user.create({
+      data: { name: "Noura Al-Sabah", email: "noura@example.com", passwordHash },
+    });
+
+    const result = await verifyCredentials("  Noura@Example.com  ", "s3cret-password");
+
+    expect(result).toMatchObject({ email: "noura@example.com", name: "Noura Al-Sabah" });
+  });
 });
