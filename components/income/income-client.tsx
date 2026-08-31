@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { formatAmount } from "@/lib/money";
 import { AllocationRulesEditor } from "./allocation-rules-editor";
 import { IncomeTypeFormDrawer } from "./income-type-form-drawer";
+import { AddIncomeDrawer } from "./add-income-drawer";
 
 export interface IncomeTypeListItem {
   id: string;
@@ -15,7 +16,7 @@ export interface IncomeTypeListItem {
   totalPercentage: string;
   boxCount: number;
   isComplete: boolean;
-  rules: { financialBoxId: string; percentage: string }[];
+  rules: { financialBoxId: string; boxName: string; percentage: string }[];
 }
 
 export interface TransactionItem {
@@ -37,6 +38,18 @@ export function IncomeClient({
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(incomeTypes[0]?.id ?? null);
   const [newTypeDrawerOpen, setNewTypeDrawerOpen] = useState(false);
+  const [addIncomeDrawerOpen, setAddIncomeDrawerOpen] = useState(false);
+
+  const completeIncomeTypes = incomeTypes
+    .filter((type) => type.isComplete)
+    .map((type) => ({
+      id: type.id,
+      name: type.name,
+      rules: type.rules.map((rule) => ({
+        boxName: rule.boxName,
+        percentage: rule.percentage,
+      })),
+    }));
 
   return (
     <div className="flex flex-col gap-6">
@@ -49,7 +62,7 @@ export function IncomeClient({
           <Button variant="secondary" onClick={() => setNewTypeDrawerOpen(true)}>
             New income type
           </Button>
-          <Button>Add income</Button>
+          <Button onClick={() => setAddIncomeDrawerOpen(true)}>Add income</Button>
         </div>
       </div>
 
@@ -140,6 +153,11 @@ export function IncomeClient({
       )}
 
       <IncomeTypeFormDrawer open={newTypeDrawerOpen} onClose={() => setNewTypeDrawerOpen(false)} />
+      <AddIncomeDrawer
+        open={addIncomeDrawerOpen}
+        onClose={() => setAddIncomeDrawerOpen(false)}
+        completeIncomeTypes={completeIncomeTypes}
+      />
     </div>
   );
 }

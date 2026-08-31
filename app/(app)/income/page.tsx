@@ -44,6 +44,8 @@ export default async function IncomePage() {
     (transactionsByIncomeTypeId[tx.incomeTypeId] ??= []).push(item);
   }
 
+  const boxNameById = new Map(activeBoxes.map((box) => [box.id, box.name]));
+
   const items: IncomeTypeListItem[] = incomeTypes.map((type) => {
     const total = type.allocationRules.reduce(
       (sum, rule) => sum.add(rule.percentage),
@@ -58,6 +60,7 @@ export default async function IncomePage() {
       isComplete: total.equals(new Prisma.Decimal(100)),
       rules: type.allocationRules.map((rule) => ({
         financialBoxId: rule.financialBoxId,
+        boxName: boxNameById.get(rule.financialBoxId) ?? "",
         percentage: rule.percentage.toString(),
       })),
     };
