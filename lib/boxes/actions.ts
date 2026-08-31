@@ -1,10 +1,10 @@
 "use server";
 
 import { z } from "zod";
-import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
+import { revalidateFinancialViews } from "@/lib/revalidate";
 
 export type BoxFormState = { error?: string } | undefined;
 
@@ -32,12 +32,11 @@ export async function createBoxAction(
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  await prisma.financialBox.create({
+  const box = await prisma.financialBox.create({
     data: { userId, name: parsed.data.name, description: parsed.data.description },
   });
 
-  revalidatePath("/boxes");
-  revalidatePath("/dashboard");
+  revalidateFinancialViews([box.id]);
 }
 
 export async function updateBoxAction(
@@ -62,9 +61,7 @@ export async function updateBoxAction(
     return { error: "Box not found" };
   }
 
-  revalidatePath("/boxes");
-  revalidatePath(`/boxes/${boxId}`);
-  revalidatePath("/dashboard");
+  revalidateFinancialViews([boxId]);
 }
 
 export async function archiveBoxAction(
@@ -80,9 +77,7 @@ export async function archiveBoxAction(
   if (result.count === 0) {
     return { error: "Box not found" };
   }
-  revalidatePath("/boxes");
-  revalidatePath(`/boxes/${boxId}`);
-  revalidatePath("/dashboard");
+  revalidateFinancialViews([boxId]);
 }
 
 export async function restoreBoxAction(
@@ -98,9 +93,7 @@ export async function restoreBoxAction(
   if (result.count === 0) {
     return { error: "Box not found" };
   }
-  revalidatePath("/boxes");
-  revalidatePath(`/boxes/${boxId}`);
-  revalidatePath("/dashboard");
+  revalidateFinancialViews([boxId]);
 }
 
 const adjustmentSchema = z.object({
@@ -163,7 +156,5 @@ export async function recordManualAdjustmentAction(
     throw error;
   }
 
-  revalidatePath("/boxes");
-  revalidatePath(`/boxes/${boxId}`);
-  revalidatePath("/dashboard");
+  revalidateFinancialViews([boxId]);
 }
