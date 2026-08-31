@@ -1,4 +1,5 @@
 import { type ButtonHTMLAttributes, forwardRef } from "react";
+import { cn } from "@/lib/cn";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "link";
 type ButtonSize = "sm" | "md" | "lg";
@@ -28,15 +29,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     { variant = "primary", size = "md", fullWidth, className, ...props },
     ref,
   ) => {
-    const classes = [
+    const classes = cn(
       "inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none",
       VARIANT_CLASSES[variant],
       variant !== "link" ? SIZE_CLASSES[size] : "",
       fullWidth ? "w-full" : "",
-      className ?? "",
-    ]
-      .filter(Boolean)
-      .join(" ");
+      className,
+    );
 
     return <button ref={ref} className={classes} {...props} />;
   },

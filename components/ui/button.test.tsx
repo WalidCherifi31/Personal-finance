@@ -23,4 +23,15 @@ describe("Button", () => {
     render(<Button disabled>Save</Button>);
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
+
+  it("lets a caller-supplied className override a conflicting base class", () => {
+    render(
+      <Button variant="primary" className="bg-blue-600">
+        Save
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Save" });
+    expect(button).toHaveClass("bg-blue-600");
+    expect(button).not.toHaveClass("bg-black");
+  });
 });

@@ -1,4 +1,5 @@
 import { type ButtonHTMLAttributes } from "react";
+import { cn } from "@/lib/cn";
 import { Icon, type IconName } from "./icon";
 
 export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -7,12 +8,10 @@ export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
 }
 
 export function IconButton({ icon, className, ...props }: IconButtonProps) {
-  const classes = [
+  const classes = cn(
     "flex h-10 w-10 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-gray-100 disabled:opacity-40 disabled:pointer-events-none",
-    className ?? "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+    className,
+  );
 
   return (
     <button className={classes} {...props}>
