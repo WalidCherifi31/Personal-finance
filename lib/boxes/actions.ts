@@ -64,6 +64,7 @@ export async function updateBoxAction(
 
   revalidatePath("/boxes");
   revalidatePath(`/boxes/${boxId}`);
+  revalidatePath("/dashboard");
 }
 
 export async function archiveBoxAction(
@@ -81,6 +82,7 @@ export async function archiveBoxAction(
   }
   revalidatePath("/boxes");
   revalidatePath(`/boxes/${boxId}`);
+  revalidatePath("/dashboard");
 }
 
 export async function restoreBoxAction(
@@ -98,6 +100,7 @@ export async function restoreBoxAction(
   }
   revalidatePath("/boxes");
   revalidatePath(`/boxes/${boxId}`);
+  revalidatePath("/dashboard");
 }
 
 const adjustmentSchema = z.object({

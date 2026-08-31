@@ -134,6 +134,40 @@ describe("archiveBoxAction and restoreBoxAction", () => {
     const restored = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
     expect(restored.status).toBe("ACTIVE");
   });
+
+  it("refuses to archive a box owned by a different user", async () => {
+    const owner = await createTestUser();
+    const attacker = await prisma.user.create({
+      data: { name: "Attacker", email: "attacker@example.com", passwordHash: await hashPassword("x") },
+    });
+    const box = await prisma.financialBox.create({
+      data: { userId: owner.id, name: "Owner's box" },
+    });
+    vi.mocked(auth).mockResolvedValue({ user: { id: attacker.id } } as never);
+
+    const result = await archiveBoxAction(box.id, undefined, new FormData());
+
+    expect(result?.error).toBeTruthy();
+    const unchanged = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(unchanged.status).toBe("ACTIVE");
+  });
+
+  it("refuses to restore a box owned by a different user", async () => {
+    const owner = await createTestUser();
+    const attacker = await prisma.user.create({
+      data: { name: "Attacker", email: "attacker@example.com", passwordHash: await hashPassword("x") },
+    });
+    const box = await prisma.financialBox.create({
+      data: { userId: owner.id, name: "Owner's box", status: "ARCHIVED" },
+    });
+    vi.mocked(auth).mockResolvedValue({ user: { id: attacker.id } } as never);
+
+    const result = await restoreBoxAction(box.id, undefined, new FormData());
+
+    expect(result?.error).toBeTruthy();
+    const unchanged = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(unchanged.status).toBe("ARCHIVED");
+  });
 });
 
 describe("recordManualAdjustmentAction", () => {

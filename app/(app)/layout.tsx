@@ -10,7 +10,7 @@ export default async function AppShellLayout({
   children: React.ReactNode;
 }) {
   const session = await auth();
-  if (!session?.user) redirect("/sign-in");
+  if (!session?.user?.id) redirect("/sign-in");
 
   const { _sum } = await prisma.financialBox.aggregate({
     where: { userId: session.user.id, status: "ACTIVE" },
