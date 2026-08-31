@@ -12,7 +12,7 @@ export default async function IncomePage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/sign-in");
 
-  const [incomeTypes, activeBoxes, transactionsByType] = await Promise.all([
+  const [incomeTypes, activeBoxes, allBoxes, transactionsByType] = await Promise.all([
     prisma.incomeType.findMany({
       where: { userId: session.user.id },
       include: { allocationRules: true },
@@ -20,6 +20,10 @@ export default async function IncomePage() {
     }),
     prisma.financialBox.findMany({
       where: { userId: session.user.id, status: "ACTIVE" },
+      orderBy: { name: "asc" },
+    }),
+    prisma.financialBox.findMany({
+      where: { userId: session.user.id },
       orderBy: { name: "asc" },
     }),
     prisma.incomeTransaction.findMany({
@@ -44,7 +48,11 @@ export default async function IncomePage() {
     (transactionsByIncomeTypeId[tx.incomeTypeId] ??= []).push(item);
   }
 
-  const boxNameById = new Map(activeBoxes.map((box) => [box.id, box.name]));
+  // Name lookup covers ALL boxes (active + archived) so that rule rows and the
+  // Add-income distribution preview never render "Unknown box" / a blank name
+  // when a rule references a box that has since been archived. The picker
+  // options below (activeBoxes) remain ACTIVE-only on purpose.
+  const boxNameById = new Map(allBoxes.map((box) => [box.id, box.name]));
 
   const items: IncomeTypeListItem[] = incomeTypes.map((type) => {
     const total = type.allocationRules.reduce(
@@ -70,6 +78,7 @@ export default async function IncomePage() {
     <IncomeClient
       incomeTypes={items}
       activeBoxes={activeBoxes.map((box) => ({ id: box.id, name: box.name }))}
+      allBoxes={allBoxes.map((box) => ({ id: box.id, name: box.name }))}
       transactionsByIncomeTypeId={transactionsByIncomeTypeId}
     />
   );

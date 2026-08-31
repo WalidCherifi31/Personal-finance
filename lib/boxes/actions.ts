@@ -70,6 +70,19 @@ export async function archiveBoxAction(
   _formData: FormData,
 ): Promise<BoxFormState> {
   const userId = await requireUserId();
+
+  const referencingTypes = await prisma.incomeType.findMany({
+    where: { userId, allocationRules: { some: { financialBoxId: boxId } } },
+    select: { name: true },
+  });
+  if (referencingTypes.length > 0) {
+    return {
+      error: `Cannot archive: this box is used by the allocation rules for ${referencingTypes
+        .map((t) => t.name)
+        .join(", ")}. Update those rules first.`,
+    };
+  }
+
   const result = await prisma.financialBox.updateMany({
     where: { id: boxId, userId },
     data: { status: "ARCHIVED" },

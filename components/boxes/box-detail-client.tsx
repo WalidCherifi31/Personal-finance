@@ -30,15 +30,20 @@ export interface BoxDetailData {
 }
 
 function ArchiveButton({ boxId }: { boxId: string }) {
-  const [, formAction, pending] = useActionState<BoxFormState, FormData>(
+  const [state, formAction, pending] = useActionState<BoxFormState, FormData>(
     archiveBoxAction.bind(null, boxId),
     undefined,
   );
   return (
-    <form action={formAction}>
+    <form action={formAction} className="flex flex-col items-end gap-2">
       <Button type="submit" variant="secondary" disabled={pending}>
         {pending ? "Archiving…" : "Archive"}
       </Button>
+      {state?.error ? (
+        <p className="max-w-xs rounded-lg bg-red-50 px-3.5 py-2.5 text-right text-sm text-red-600">
+          {state.error}
+        </p>
+      ) : null}
     </form>
   );
 }

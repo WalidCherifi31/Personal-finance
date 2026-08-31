@@ -21,11 +21,13 @@ export function AllocationRulesEditor({
   incomeTypeName,
   initialRules,
   activeBoxes,
+  allBoxes,
 }: {
   incomeTypeId: string;
   incomeTypeName: string;
   initialRules: EditableRule[];
   activeBoxes: { id: string; name: string }[];
+  allBoxes: { id: string; name: string }[];
 }) {
   const [rules, setRules] = useState<EditableRule[]>(initialRules);
   const [boxToAdd, setBoxToAdd] = useState("");
@@ -39,9 +41,11 @@ export function AllocationRulesEditor({
     show("Allocation rules saved");
   });
 
+  // Name lookup must cover archived boxes too (a rule can still reference one),
+  // separately from the picker below which only ever offers active boxes.
   const boxNameById = useMemo(
-    () => new Map(activeBoxes.map((box) => [box.id, box.name])),
-    [activeBoxes],
+    () => new Map(allBoxes.map((box) => [box.id, box.name])),
+    [allBoxes],
   );
   const availableBoxes = activeBoxes.filter(
     (box) => !rules.some((rule) => rule.financialBoxId === box.id),

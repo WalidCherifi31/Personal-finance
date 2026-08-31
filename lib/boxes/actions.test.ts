@@ -152,6 +152,27 @@ describe("archiveBoxAction and restoreBoxAction", () => {
     expect(unchanged.status).toBe("ACTIVE");
   });
 
+  it("refuses to archive a box referenced by an income allocation rule", async () => {
+    const user = await createTestUser();
+    vi.mocked(auth).mockResolvedValue({ user: { id: user.id } } as never);
+    const box = await prisma.financialBox.create({
+      data: { userId: user.id, name: "Rent" },
+    });
+    const incomeType = await prisma.incomeType.create({
+      data: { userId: user.id, name: "Salary" },
+    });
+    await prisma.incomeAllocationRule.create({
+      data: { incomeTypeId: incomeType.id, financialBoxId: box.id, percentage: "100" },
+    });
+
+    const result = await archiveBoxAction(box.id, undefined, new FormData());
+
+    expect(result?.error).toBeTruthy();
+    expect(result?.error).toContain("Salary");
+    const unchanged = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(unchanged.status).toBe("ACTIVE");
+  });
+
   it("refuses to restore a box owned by a different user", async () => {
     const owner = await createTestUser();
     const attacker = await prisma.user.create({

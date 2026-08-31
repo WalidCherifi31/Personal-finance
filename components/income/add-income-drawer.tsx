@@ -12,7 +12,7 @@ import { recordIncomeTransactionAction, type IncomeFormState } from "@/lib/incom
 export interface CompleteIncomeTypeOption {
   id: string;
   name: string;
-  rules: { boxName: string; percentage: string }[];
+  rules: { financialBoxId: string; boxName: string; percentage: string }[];
 }
 
 export function AddIncomeDrawer({
@@ -102,7 +102,7 @@ export function AddIncomeDrawer({
             </p>
             <div className="mt-2 flex flex-col gap-1.5">
               {selectedType.rules.map((rule) => (
-                <div key={rule.boxName} className="flex justify-between text-sm">
+                <div key={rule.financialBoxId} className="flex justify-between text-sm">
                   <span>
                     {rule.boxName} ({rule.percentage}%)
                   </span>

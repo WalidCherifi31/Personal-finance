@@ -30,10 +30,12 @@ export interface TransactionItem {
 export function IncomeClient({
   incomeTypes,
   activeBoxes,
+  allBoxes,
   transactionsByIncomeTypeId,
 }: {
   incomeTypes: IncomeTypeListItem[];
   activeBoxes: { id: string; name: string }[];
+  allBoxes: { id: string; name: string }[];
   transactionsByIncomeTypeId: Record<string, TransactionItem[]>;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(incomeTypes[0]?.id ?? null);
@@ -46,6 +48,7 @@ export function IncomeClient({
       id: type.id,
       name: type.name,
       rules: type.rules.map((rule) => ({
+        financialBoxId: rule.financialBoxId,
         boxName: rule.boxName,
         percentage: rule.percentage,
       })),
@@ -117,6 +120,7 @@ export function IncomeClient({
                     incomeTypeName={selected.name}
                     initialRules={selected.rules}
                     activeBoxes={activeBoxes}
+                    allBoxes={allBoxes}
                   />
                   {transactions.length > 0 ? (
                     <div className="mt-4 overflow-hidden rounded-2xl border border-border-subtle">
