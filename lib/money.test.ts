@@ -19,6 +19,20 @@ describe("formatAmount", () => {
   });
 });
 
+describe("formatAmount with signed option", () => {
+  it("prefixes a positive value with + and keeps the KWD suffix", () => {
+    expect(formatAmount(400, { signed: true })).toBe("+400.000 KWD");
+  });
+
+  it("prefixes a negative value with the real minus glyph and keeps the KWD suffix", () => {
+    expect(formatAmount(-42.5, { signed: true })).toBe("−42.500 KWD");
+  });
+
+  it("defaults to unsigned (absolute value, no prefix) when signed is omitted", () => {
+    expect(formatAmount(-42.5)).toBe("42.500 KWD");
+  });
+});
+
 describe("formatSigned", () => {
   it("prefixes positive values with +", () => {
     expect(formatSigned(400)).toBe("+400.000");

@@ -6,15 +6,17 @@ function toNumber(value: number | string): number {
 
 export function formatAmount(
   value: number | string,
-  options: { decimals?: number } = {},
+  options: { decimals?: number; signed?: boolean } = {},
 ): string {
   const decimals = options.decimals ?? 3;
-  const magnitude = Math.abs(toNumber(value));
-  const formatted = magnitude.toLocaleString("en-US", {
+  const numeric = toNumber(value);
+  const magnitude = Math.abs(numeric).toLocaleString("en-US", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });
-  return `${formatted} KWD`;
+  if (!options.signed) return `${magnitude} KWD`;
+  const sign = numeric < 0 ? MINUS_SIGN : "+";
+  return `${sign}${magnitude} KWD`;
 }
 
 export function formatSigned(
