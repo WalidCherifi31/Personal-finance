@@ -104,3 +104,101 @@ export async function saveAllocationRulesAction(
 
   revalidateFinancialViews(boxIds);
 }
+
+const incomeTransactionSchema = z.object({
+  incomeTypeId: z.string().min(1, "Select an income type"),
+  amount: z
+    .string()
+    .refine((v) => !Number.isNaN(Number(v)) && Number(v) > 0, "Enter a valid amount"),
+  date: z.string().min(1, "Date is required"),
+  description: z.string().trim().optional(),
+});
+
+export async function recordIncomeTransactionAction(
+  _prevState: IncomeFormState,
+  formData: FormData,
+): Promise<IncomeFormState> {
+  const userId = await requireUserId();
+  const parsed = incomeTransactionSchema.safeParse({
+    incomeTypeId: formData.get("incomeTypeId"),
+    amount: formData.get("amount"),
+    date: formData.get("date"),
+    description: formData.get("description") || undefined,
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  const amount = new Prisma.Decimal(parsed.data.amount);
+  const affectedBoxIds: string[] = [];
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const incomeType = await tx.incomeType.findFirst({
+        where: { id: parsed.data.incomeTypeId, userId },
+        include: { allocationRules: true },
+      });
+      if (!incomeType) throw new Error("Income type not found");
+
+      const total = incomeType.allocationRules.reduce(
+        (sum, rule) => sum.add(rule.percentage),
+        new Prisma.Decimal(0),
+      );
+      if (!total.equals(new Prisma.Decimal(100))) {
+        throw new Error("This income type's allocation rules don't total 100% yet");
+      }
+
+      const incomeTransaction = await tx.incomeTransaction.create({
+        data: {
+          userId,
+          incomeTypeId: incomeType.id,
+          amount,
+          date: new Date(parsed.data.date),
+          description: parsed.data.description,
+        },
+      });
+
+      for (const rule of incomeType.allocationRules) {
+        const allocationAmount = amount.mul(rule.percentage).div(100);
+
+        await tx.incomeAllocation.create({
+          data: {
+            incomeTransactionId: incomeTransaction.id,
+            financialBoxId: rule.financialBoxId,
+            percentage: rule.percentage,
+            amount: allocationAmount,
+          },
+        });
+
+        await tx.financialBox.update({
+          where: { id: rule.financialBoxId },
+          data: {
+            currentBalance: { increment: allocationAmount },
+            totalIncome: { increment: allocationAmount },
+          },
+        });
+
+        await tx.financialTransaction.create({
+          data: {
+            userId,
+            financialBoxId: rule.financialBoxId,
+            transactionType: "INCOME_ALLOCATION",
+            amount: allocationAmount,
+            direction: "IN",
+            referenceType: "IncomeTransaction",
+            referenceId: incomeTransaction.id,
+            description: parsed.data.description,
+            transactionDate: new Date(parsed.data.date),
+          },
+        });
+
+        affectedBoxIds.push(rule.financialBoxId);
+      }
+    });
+  } catch (error) {
+    if (error instanceof Error) return { error: error.message };
+    throw error;
+  }
+
+  revalidateFinancialViews(affectedBoxIds);
+}
