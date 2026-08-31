@@ -1,26 +1,93 @@
 @import "tailwindcss";
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap");
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@theme {
+  /* Grays */
+  --color-gray-0: #ffffff;
+  --color-gray-50: #f9f9f9;
+  --color-gray-75: #f5f5f5;
+  --color-gray-100: #f0f0f0;
+  --color-gray-150: #ebebeb;
+  --color-gray-200: #e5e5e5;
+  --color-gray-250: #dedede;
+  --color-gray-300: #d4d4d4;
+  --color-gray-400: #a3a3a3;
+  --color-gray-500: #737373;
+  --color-gray-600: #565656;
+  --color-gray-700: #404040;
+  --color-gray-800: #262626;
+  --color-gray-900: #171717;
+  --color-gray-950: #0d0d0d;
+  --color-black: #111111;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  /* Accent */
+  --color-blue-50: #eff5fe;
+  --color-blue-100: #dbe8fc;
+  --color-blue-300: #8fb6f5;
+  --color-blue-500: #2c7be5;
+  --color-blue-600: #1668e3;
+  --color-blue-700: #0f51b4;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  /* Status */
+  --color-green-50: #edf7f0;
+  --color-green-600: #1e8e4e;
+  --color-amber-50: #fdf5e6;
+  --color-amber-600: #b37400;
+  --color-red-50: #fdefef;
+  --color-red-600: #c4342b;
+
+  /* Semantic aliases */
+  --color-text-strong: var(--color-black);
+  --color-text-body: var(--color-gray-900);
+  --color-text-secondary: var(--color-gray-600);
+  --color-text-muted: var(--color-gray-500);
+  --color-text-link: var(--color-blue-600);
+  --color-surface-page: var(--color-gray-150);
+  --color-surface-app: var(--color-gray-75);
+  --color-surface-card: var(--color-gray-0);
+  --color-surface-sunken: var(--color-gray-75);
+  --color-surface-inverse: var(--color-black);
+  --color-border-subtle: var(--color-gray-200);
+  --color-border-default: var(--color-gray-250);
+  --color-focus-ring: var(--color-blue-600);
+
+  /* Typography */
+  --font-core:
+    "Plus Jakarta Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono-ds: "JetBrains Mono", monospace;
+
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px rgba(17, 17, 17, 0.04);
+  --shadow-sm: 0 1px 3px rgba(17, 17, 17, 0.06);
+  --shadow-card: 0 2px 8px rgba(17, 17, 17, 0.06);
+  --shadow-raised: 0 6px 18px rgba(17, 17, 17, 0.08);
+  --shadow-panel: 0 8px 40px rgba(17, 17, 17, 0.1);
+  --shadow-shell: 0 24px 80px rgba(17, 17, 17, 0.1);
+  --shadow-focus: 0 0 0 3px rgba(22, 104, 227, 0.18);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-surface-page);
+  color: var(--color-text-body);
+  font-family: var(--font-core);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
