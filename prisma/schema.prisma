@@ -1,0 +1,256 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  financialBoxes        FinancialBox[]
+  incomeTypes           IncomeType[]
+  incomeTransactions    IncomeTransaction[]
+  expenseCategories     ExpenseCategory[]
+  expenses              Expense[]
+  commitments           Commitment[]
+  debts                 Debt[]
+  financialTransactions FinancialTransaction[]
+}
+
+enum BoxStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+model FinancialBox {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  currentBalance Decimal   @default(0) @db.Decimal(14, 3)
+  totalIncome    Decimal   @default(0) @db.Decimal(14, 3)
+  totalExpenses  Decimal   @default(0) @db.Decimal(14, 3)
+  status         BoxStatus @default(ACTIVE)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  incomeAllocationRules IncomeAllocationRule[]
+  incomeAllocations     IncomeAllocation[]
+  expenses              Expense[]
+  commitments           Commitment[]
+  commitmentPayments    CommitmentPayment[]
+  debtPayments          DebtPayment[]
+  financialTransactions FinancialTransaction[]
+
+  @@index([userId])
+}
+
+model IncomeType {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  allocationRules IncomeAllocationRule[]
+  transactions    IncomeTransaction[]
+
+  @@index([userId])
+}
+
+model IncomeAllocationRule {
+  id             String       @id @default(cuid())
+  incomeTypeId   String
+  incomeType     IncomeType   @relation(fields: [incomeTypeId], references: [id], onDelete: Cascade)
+  financialBoxId String
+  financialBox   FinancialBox @relation(fields: [financialBoxId], references: [id], onDelete: Cascade)
+  percentage     Decimal      @db.Decimal(5, 2)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([incomeTypeId, financialBoxId])
+}
+
+model IncomeTransaction {
+  id           String     @id @default(cuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  incomeTypeId String
+  incomeType   IncomeType @relation(fields: [incomeTypeId], references: [id], onDelete: Restrict)
+  amount       Decimal    @db.Decimal(14, 3)
+  date         DateTime
+  description  String?
+  createdAt    DateTime   @default(now())
+
+  allocations IncomeAllocation[]
+
+  @@index([userId])
+  @@index([incomeTypeId])
+}
+
+model IncomeAllocation {
+  id                  String            @id @default(cuid())
+  incomeTransactionId String
+  incomeTransaction   IncomeTransaction @relation(fields: [incomeTransactionId], references: [id], onDelete: Cascade)
+  financialBoxId      String
+  financialBox        FinancialBox      @relation(fields: [financialBoxId], references: [id], onDelete: Restrict)
+  percentage          Decimal           @db.Decimal(5, 2)
+  amount              Decimal           @db.Decimal(14, 3)
+  createdAt           DateTime          @default(now())
+
+  @@index([incomeTransactionId])
+  @@index([financialBoxId])
+}
+
+model ExpenseCategory {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime @default(now())
+
+  expenses Expense[]
+
+  @@unique([userId, name])
+}
+
+model Expense {
+  id             String          @id @default(cuid())
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  financialBoxId String
+  financialBox   FinancialBox    @relation(fields: [financialBoxId], references: [id], onDelete: Restrict)
+  categoryId     String
+  category       ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  amount         Decimal         @db.Decimal(14, 3)
+  date           DateTime
+  description    String?
+  createdAt      DateTime        @default(now())
+
+  @@index([userId])
+  @@index([financialBoxId])
+}
+
+model Commitment {
+  id             String       @id @default(cuid())
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  financialBoxId String
+  financialBox   FinancialBox @relation(fields: [financialBoxId], references: [id], onDelete: Restrict)
+  name           String
+  monthlyAmount  Decimal      @db.Decimal(14, 3)
+  startDate      DateTime
+  endDate        DateTime
+  dueDay         Int
+  description    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  payments CommitmentPayment[]
+
+  @@index([userId])
+}
+
+enum CommitmentPaymentStatus {
+  PENDING
+  PAID
+}
+
+model CommitmentPayment {
+  id             String                  @id @default(cuid())
+  commitmentId   String
+  commitment     Commitment              @relation(fields: [commitmentId], references: [id], onDelete: Cascade)
+  financialBoxId String
+  financialBox   FinancialBox            @relation(fields: [financialBoxId], references: [id], onDelete: Restrict)
+  amount         Decimal                 @db.Decimal(14, 3)
+  dueDate        DateTime
+  paymentDate    DateTime?
+  status         CommitmentPaymentStatus @default(PENDING)
+  createdAt      DateTime                @default(now())
+
+  @@unique([commitmentId, dueDate])
+  @@index([commitmentId])
+}
+
+enum DebtDirection {
+  I_OWE
+  OWED_TO_ME
+}
+
+model Debt {
+  id                String        @id @default(cuid())
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name              String
+  direction         DebtDirection
+  personName        String
+  originalAmount    Decimal       @db.Decimal(14, 3)
+  remainingAmount   Decimal       @db.Decimal(14, 3)
+  installmentAmount Decimal?      @db.Decimal(14, 3)
+  startDate         DateTime
+  dueDate           DateTime?
+  description       String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  payments DebtPayment[]
+
+  @@index([userId])
+}
+
+model DebtPayment {
+  id             String       @id @default(cuid())
+  debtId         String
+  debt           Debt         @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  financialBoxId String
+  financialBox   FinancialBox @relation(fields: [financialBoxId], references: [id], onDelete: Restrict)
+  amount         Decimal      @db.Decimal(14, 3)
+  paymentDate    DateTime
+  description    String?
+  createdAt      DateTime     @default(now())
+
+  @@index([debtId])
+}
+
+enum FinancialTransactionType {
+  INCOME_ALLOCATION
+  EXPENSE
+  COMMITMENT_PAYMENT
+  DEBT_PAYMENT
+  MANUAL_ADJUSTMENT
+}
+
+enum TransactionDirection {
+  IN
+  OUT
+}
+
+model FinancialTransaction {
+  id              String                   @id @default(cuid())
+  userId          String
+  user            User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  financialBoxId  String
+  financialBox    FinancialBox             @relation(fields: [financialBoxId], references: [id], onDelete: Restrict)
+  transactionType FinancialTransactionType
+  amount          Decimal                  @db.Decimal(14, 3)
+  direction       TransactionDirection
+  referenceType   String
+  referenceId     String
+  description     String?
+  transactionDate DateTime
+  createdAt       DateTime                 @default(now())
+
+  @@index([userId])
+  @@index([financialBoxId])
+  @@index([transactionDate])
+}
