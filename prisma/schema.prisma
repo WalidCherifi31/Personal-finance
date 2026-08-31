@@ -169,7 +169,7 @@ enum CommitmentPaymentStatus {
 model CommitmentPayment {
   id             String                  @id @default(cuid())
   commitmentId   String
-  commitment     Commitment              @relation(fields: [commitmentId], references: [id], onDelete: Cascade)
+  commitment     Commitment              @relation(fields: [commitmentId], references: [id], onDelete: Restrict)
   financialBoxId String
   financialBox   FinancialBox            @relation(fields: [financialBoxId], references: [id], onDelete: Restrict)
   amount         Decimal                 @db.Decimal(14, 3)
@@ -211,7 +211,7 @@ model Debt {
 model DebtPayment {
   id             String       @id @default(cuid())
   debtId         String
-  debt           Debt         @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  debt           Debt         @relation(fields: [debtId], references: [id], onDelete: Restrict)
   financialBoxId String
   financialBox   FinancialBox @relation(fields: [financialBoxId], references: [id], onDelete: Restrict)
   amount         Decimal      @db.Decimal(14, 3)
