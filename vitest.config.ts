@@ -8,5 +8,6 @@ export default defineConfig({
     environment: "node",
     setupFiles: ["./vitest.setup.ts"],
     globals: true,
+    fileParallelism: false,
   },
 });

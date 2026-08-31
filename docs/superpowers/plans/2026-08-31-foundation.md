@@ -161,9 +161,12 @@ export default defineConfig({
     environment: "node",
     setupFiles: ["./vitest.setup.ts"],
     globals: true,
+    fileParallelism: false,
   },
 });
 ```
+
+`fileParallelism: false` is required here, not optional: every integration test in this plan shares one physical Postgres test database and truncates it in `afterEach`, so running test files concurrently races those truncations against each other's assertions.
 
 - [ ] **Step 10: Create `vitest.setup.ts`**
 
@@ -203,8 +206,12 @@ git commit -m "chore: add data layer, auth, and test tooling dependencies"
 - [ ] **Step 1: Replace `app/globals.css` with the ported design-token theme**
 
 ```css
-@import "tailwindcss";
 @import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap");
+@import "tailwindcss";
+/* The Google Fonts @import MUST come first: @import "tailwindcss" gets inlined into a large
+   ruleset in place, and CSS requires every @import to precede all non-import rules — an
+   @import after Tailwind's expanded output violates that and 500s under Turbopack's dev
+   server (even though `next build` tolerated it). */
 
 @theme {
   /* Grays */
@@ -281,7 +288,7 @@ git commit -m "chore: add data layer, auth, and test tooling dependencies"
 }
 
 body {
-  background: var(--color-surface-app);
+  background: var(--color-surface-page);
   color: var(--color-text-body);
   font-family: var(--font-core);
   font-size: 15px;
@@ -769,7 +776,7 @@ enum CommitmentPaymentStatus {
 model CommitmentPayment {
   id             String                  @id @default(cuid())
   commitmentId   String
-  commitment     Commitment              @relation(fields: [commitmentId], references: [id], onDelete: Cascade)
+  commitment     Commitment              @relation(fields: [commitmentId], references: [id], onDelete: Restrict)
   financialBoxId String
   financialBox   FinancialBox            @relation(fields: [financialBoxId], references: [id], onDelete: Restrict)
   amount         Decimal                 @db.Decimal(14, 3)
@@ -811,7 +818,7 @@ model Debt {
 model DebtPayment {
   id             String       @id @default(cuid())
   debtId         String
-  debt           Debt         @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  debt           Debt         @relation(fields: [debtId], references: [id], onDelete: Restrict)
   financialBoxId String
   financialBox   FinancialBox @relation(fields: [financialBoxId], references: [id], onDelete: Restrict)
   amount         Decimal      @db.Decimal(14, 3)
