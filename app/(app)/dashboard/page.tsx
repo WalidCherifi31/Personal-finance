@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { formatAmount } from "@/lib/money";
 import { StatTile } from "@/components/dashboard/stat-tile";
+import { AllocationChart } from "@/components/dashboard/allocation-chart";
+import { BoxBalanceBreakdown } from "@/components/dashboard/box-balance-breakdown";
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -52,6 +54,35 @@ export default async function DashboardPage() {
 
   const today = new Date();
 
+  const sixMonthsAgo = new Date(today.getFullYear(), today.getMonth() - 5, 1);
+  const monthlyTransactions = await prisma.financialTransaction.findMany({
+    where: { userId, transactionDate: { gte: sixMonthsAgo } },
+    select: { transactionDate: true, amount: true, direction: true },
+  });
+
+  const monthBuckets = new Map<string, { in: number; out: number }>();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+    monthBuckets.set(`${d.getFullYear()}-${d.getMonth()}`, { in: 0, out: 0 });
+  }
+  for (const tx of monthlyTransactions) {
+    const key = `${tx.transactionDate.getFullYear()}-${tx.transactionDate.getMonth()}`;
+    const bucket = monthBuckets.get(key);
+    if (!bucket) continue;
+    if (tx.direction === "IN") bucket.in += Number(tx.amount);
+    else bucket.out += Number(tx.amount);
+  }
+  const monthLabels = Array.from(monthBuckets.keys()).map((key) => {
+    const [year, month] = key.split("-").map(Number);
+    return {
+      label: new Date(year, month, 1).toLocaleDateString("en-US", { month: "short" }),
+      ...monthBuckets.get(key)!,
+    };
+  });
+
+  const totalBalanceNumber = Number(totalBalanceAgg._sum.currentBalance ?? 0);
+  const boxBalanceItems = boxes.map((box) => ({ name: box.name, balance: Number(box.currentBalance) }));
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
@@ -84,8 +115,12 @@ export default async function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-[1.35fr_1fr] gap-4">
-        <div id="allocation-chart-slot" className="rounded-2xl border border-border-subtle p-4" />
-        <div id="box-balance-breakdown-slot" className="rounded-2xl border border-border-subtle p-4" />
+        <div className="rounded-2xl border border-border-subtle p-4">
+          <AllocationChart months={monthLabels} />
+        </div>
+        <div className="rounded-2xl border border-border-subtle p-4">
+          <BoxBalanceBreakdown boxes={boxBalanceItems} total={totalBalanceNumber} />
+        </div>
       </div>
 
       <div>
