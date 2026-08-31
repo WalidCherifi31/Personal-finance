@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { useToast } from "@/components/ui/toast";
 import { recordManualAdjustmentAction, type BoxFormState } from "@/lib/boxes/actions";
+import { useActionSuccess } from "@/lib/hooks/use-action-success";
 
 export function ManualAdjustmentDrawer({
   boxId,
@@ -20,17 +21,11 @@ export function ManualAdjustmentDrawer({
     undefined,
   );
   const { show } = useToast();
-  const wasPending = useRef(false);
 
-  // Same pending -> !pending success-detection pattern as BoxFormDrawer (Task 10) — see the
-  // comment there for why useActionState's dispatch can't just be awaited directly.
-  useEffect(() => {
-    if (wasPending.current && !pending && !state?.error) {
-      show("Adjustment recorded");
-      onClose();
-    }
-    wasPending.current = pending;
-  }, [pending, state, show, onClose]);
+  useActionSuccess(pending, Boolean(state?.error), () => {
+    show("Adjustment recorded");
+    onClose();
+  });
 
   return (
     <Drawer open={open} onClose={onClose} title="Manual adjustment" subtitle="Positive to add, negative to subtract">
