@@ -44,8 +44,8 @@ const ruleInputSchema = z.object({
   percentage: z
     .string()
     .refine(
-      (v) => !Number.isNaN(Number(v)) && Number(v) >= 0 && Number(v) <= 100,
-      "Each percentage must be between 0 and 100",
+      (v) => /^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) >= 0 && Number(v) <= 100,
+      "Each percentage must be between 0 and 100, with at most 2 decimal places",
     ),
 });
 const rulesSchema = z.array(ruleInputSchema).min(1, "Add at least one box before saving");

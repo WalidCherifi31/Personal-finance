@@ -109,6 +109,24 @@ describe("saveAllocationRulesAction", () => {
     ).resolves.toBeNull();
   });
 
+  it("rejects a rule set with more than 2 decimal places even if it sums to exactly 100", async () => {
+    const { incomeType, boxA, boxB } = await setup();
+
+    const result = await saveAllocationRulesAction(
+      incomeType.id,
+      undefined,
+      rulesFormData([
+        { financialBoxId: boxA.id, percentage: "33.335" },
+        { financialBoxId: boxB.id, percentage: "66.665" },
+      ]),
+    );
+
+    expect(result?.error).toBeTruthy();
+    await expect(
+      prisma.incomeAllocationRule.findFirst({ where: { incomeTypeId: incomeType.id } }),
+    ).resolves.toBeNull();
+  });
+
   it("rejects a rule referencing an archived box", async () => {
     const { incomeType, boxA, boxB } = await setup();
     await prisma.financialBox.update({ where: { id: boxB.id }, data: { status: "ARCHIVED" } });
