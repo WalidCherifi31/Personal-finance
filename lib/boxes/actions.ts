@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 
@@ -63,4 +64,103 @@ export async function updateBoxAction(
 
   revalidatePath("/boxes");
   revalidatePath(`/boxes/${boxId}`);
+}
+
+export async function archiveBoxAction(
+  boxId: string,
+  _prevState: BoxFormState,
+  _formData: FormData,
+): Promise<BoxFormState> {
+  const userId = await requireUserId();
+  const result = await prisma.financialBox.updateMany({
+    where: { id: boxId, userId },
+    data: { status: "ARCHIVED" },
+  });
+  if (result.count === 0) {
+    return { error: "Box not found" };
+  }
+  revalidatePath("/boxes");
+  revalidatePath(`/boxes/${boxId}`);
+}
+
+export async function restoreBoxAction(
+  boxId: string,
+  _prevState: BoxFormState,
+  _formData: FormData,
+): Promise<BoxFormState> {
+  const userId = await requireUserId();
+  const result = await prisma.financialBox.updateMany({
+    where: { id: boxId, userId },
+    data: { status: "ACTIVE" },
+  });
+  if (result.count === 0) {
+    return { error: "Box not found" };
+  }
+  revalidatePath("/boxes");
+  revalidatePath(`/boxes/${boxId}`);
+}
+
+const adjustmentSchema = z.object({
+  amount: z
+    .string()
+    .trim()
+    .refine((value) => !Number.isNaN(Number(value)) && value !== "", "Enter a valid amount"),
+  description: z.string().trim().optional(),
+});
+
+export async function recordManualAdjustmentAction(
+  boxId: string,
+  _prevState: BoxFormState,
+  formData: FormData,
+): Promise<BoxFormState> {
+  const userId = await requireUserId();
+  const parsed = adjustmentSchema.safeParse({
+    amount: formData.get("amount"),
+    description: formData.get("description") || undefined,
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  const amount = new Prisma.Decimal(parsed.data.amount);
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const box = await tx.financialBox.findFirst({ where: { id: boxId, userId } });
+      if (!box) throw new Error("Box not found");
+
+      const newBalance = box.currentBalance.add(amount);
+      if (newBalance.isNegative()) {
+        throw new Error("This adjustment would make the box balance negative");
+      }
+
+      await tx.financialBox.update({
+        where: { id: boxId },
+        data: { currentBalance: newBalance },
+      });
+
+      await tx.financialTransaction.create({
+        data: {
+          userId,
+          financialBoxId: boxId,
+          transactionType: "MANUAL_ADJUSTMENT",
+          amount: amount.abs(),
+          direction: amount.isNegative() ? "OUT" : "IN",
+          referenceType: "ManualAdjustment",
+          referenceId: boxId,
+          description: parsed.data.description,
+          transactionDate: new Date(),
+        },
+      });
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      return { error: error.message };
+    }
+    throw error;
+  }
+
+  revalidatePath("/boxes");
+  revalidatePath(`/boxes/${boxId}`);
+  revalidatePath("/dashboard");
 }

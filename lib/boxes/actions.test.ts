@@ -18,7 +18,13 @@ vi.mock("next/cache", () => ({
 }));
 
 import { auth } from "@/auth";
-import { createBoxAction, updateBoxAction } from "./actions";
+import {
+  createBoxAction,
+  updateBoxAction,
+  archiveBoxAction,
+  restoreBoxAction,
+  recordManualAdjustmentAction,
+} from "./actions";
 
 async function createTestUser() {
   return prisma.user.create({
@@ -94,5 +100,128 @@ describe("updateBoxAction", () => {
     expect(result?.error).toBeTruthy();
     const unchanged = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
     expect(unchanged.name).toBe("Owner's box");
+  });
+});
+
+describe("archiveBoxAction and restoreBoxAction", () => {
+  afterEach(resetDb);
+
+  it("archives a box without touching its balance", async () => {
+    const user = await createTestUser();
+    vi.mocked(auth).mockResolvedValue({ user: { id: user.id } } as never);
+    const box = await prisma.financialBox.create({
+      data: { userId: user.id, name: "Travel", currentBalance: "150.000" },
+    });
+
+    const result = await archiveBoxAction(box.id, undefined, new FormData());
+
+    expect(result).toBeUndefined();
+    const archived = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(archived.status).toBe("ARCHIVED");
+    expect(archived.currentBalance.toString()).toBe("150");
+  });
+
+  it("restores an archived box back to active", async () => {
+    const user = await createTestUser();
+    vi.mocked(auth).mockResolvedValue({ user: { id: user.id } } as never);
+    const box = await prisma.financialBox.create({
+      data: { userId: user.id, name: "Travel", status: "ARCHIVED" },
+    });
+
+    const result = await restoreBoxAction(box.id, undefined, new FormData());
+
+    expect(result).toBeUndefined();
+    const restored = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(restored.status).toBe("ACTIVE");
+  });
+});
+
+describe("recordManualAdjustmentAction", () => {
+  afterEach(resetDb);
+
+  function adjustmentFormData(amount: string, description?: string) {
+    const fd = new FormData();
+    fd.set("amount", amount);
+    if (description) fd.set("description", description);
+    return fd;
+  }
+
+  it("credits the box and records a MANUAL_ADJUSTMENT transaction for a positive amount", async () => {
+    const user = await createTestUser();
+    vi.mocked(auth).mockResolvedValue({ user: { id: user.id } } as never);
+    const box = await prisma.financialBox.create({
+      data: { userId: user.id, name: "Savings", currentBalance: "100.000" },
+    });
+
+    const result = await recordManualAdjustmentAction(
+      box.id,
+      undefined,
+      adjustmentFormData("50.000", "Found cash"),
+    );
+
+    expect(result).toBeUndefined();
+    const updated = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(updated.currentBalance.toString()).toBe("150");
+    const transaction = await prisma.financialTransaction.findFirstOrThrow({
+      where: { financialBoxId: box.id },
+    });
+    expect(transaction).toMatchObject({ transactionType: "MANUAL_ADJUSTMENT", direction: "IN" });
+    expect(transaction.amount.toString()).toBe("50");
+  });
+
+  it("debits the box for a negative amount", async () => {
+    const user = await createTestUser();
+    vi.mocked(auth).mockResolvedValue({ user: { id: user.id } } as never);
+    const box = await prisma.financialBox.create({
+      data: { userId: user.id, name: "Savings", currentBalance: "100.000" },
+    });
+
+    const result = await recordManualAdjustmentAction(box.id, undefined, adjustmentFormData("-30.000"));
+
+    expect(result).toBeUndefined();
+    const updated = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(updated.currentBalance.toString()).toBe("70");
+    const transaction = await prisma.financialTransaction.findFirstOrThrow({
+      where: { financialBoxId: box.id },
+    });
+    expect(transaction).toMatchObject({ transactionType: "MANUAL_ADJUSTMENT", direction: "OUT" });
+    expect(transaction.amount.toString()).toBe("30");
+  });
+
+  it("rejects an adjustment that would push the balance negative", async () => {
+    const user = await createTestUser();
+    vi.mocked(auth).mockResolvedValue({ user: { id: user.id } } as never);
+    const box = await prisma.financialBox.create({
+      data: { userId: user.id, name: "Savings", currentBalance: "20.000" },
+    });
+
+    const result = await recordManualAdjustmentAction(box.id, undefined, adjustmentFormData("-50.000"));
+
+    expect(result?.error).toBeTruthy();
+    const unchanged = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(unchanged.currentBalance.toString()).toBe("20");
+    await expect(
+      prisma.financialTransaction.findFirst({ where: { financialBoxId: box.id } }),
+    ).resolves.toBeNull();
+  });
+
+  it("refuses to adjust a box owned by a different user", async () => {
+    const owner = await createTestUser();
+    const attacker = await prisma.user.create({
+      data: { name: "Attacker", email: "attacker@example.com", passwordHash: await hashPassword("x") },
+    });
+    const box = await prisma.financialBox.create({
+      data: { userId: owner.id, name: "Owner's box", currentBalance: "100.000" },
+    });
+    vi.mocked(auth).mockResolvedValue({ user: { id: attacker.id } } as never);
+
+    const result = await recordManualAdjustmentAction(box.id, undefined, adjustmentFormData("500.000"));
+
+    expect(result?.error).toBeTruthy();
+    const unchanged = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(unchanged.currentBalance.toString()).toBe("100");
+    await expect(
+      prisma.financialTransaction.findFirst({ where: { financialBoxId: box.id } }),
+    ).resolves.toBeNull();
   });
 });
