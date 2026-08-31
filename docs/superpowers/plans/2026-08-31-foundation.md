@@ -1446,6 +1446,10 @@ import { verifyCredentials } from "@/lib/auth/verify-credentials";
 export const { handlers, signIn, signOut, auth } = NextAuth({
   session: { strategy: "jwt" },
   pages: { signIn: "/sign-in" },
+  // Required for any non-Vercel deployment — Auth.js only auto-trusts the request
+  // Host header on Vercel or in `next dev`; without this, credentials sign-in
+  // fails with "UntrustedHost" under `npm start` and in any real deployment.
+  trustHost: true,
   providers: [
     Credentials({
       credentials: {
