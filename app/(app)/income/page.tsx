@@ -2,13 +2,17 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { Prisma } from "@prisma/client";
-import { IncomeClient, type IncomeTypeListItem } from "@/components/income/income-client";
+import {
+  IncomeClient,
+  type IncomeTypeListItem,
+  type TransactionItem,
+} from "@/components/income/income-client";
 
 export default async function IncomePage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/sign-in");
 
-  const [incomeTypes, activeBoxes] = await Promise.all([
+  const [incomeTypes, activeBoxes, transactionsByType] = await Promise.all([
     prisma.incomeType.findMany({
       where: { userId: session.user.id },
       include: { allocationRules: true },
@@ -18,7 +22,27 @@ export default async function IncomePage() {
       where: { userId: session.user.id, status: "ACTIVE" },
       orderBy: { name: "asc" },
     }),
+    prisma.incomeTransaction.findMany({
+      where: { userId: session.user.id },
+      orderBy: { date: "desc" },
+      take: 200,
+      include: { allocations: { include: { financialBox: true } } },
+    }),
   ]);
+
+  const transactionsByIncomeTypeId: Record<string, TransactionItem[]> = {};
+  for (const tx of transactionsByType) {
+    const item: TransactionItem = {
+      id: tx.id,
+      date: tx.date.toISOString(),
+      amount: tx.amount.toString(),
+      description: tx.description,
+      distribution: tx.allocations
+        .map((a) => `${a.financialBox.name} ${a.percentage.toString()}%`)
+        .join(", "),
+    };
+    (transactionsByIncomeTypeId[tx.incomeTypeId] ??= []).push(item);
+  }
 
   const items: IncomeTypeListItem[] = incomeTypes.map((type) => {
     const total = type.allocationRules.reduce(
@@ -43,6 +67,7 @@ export default async function IncomePage() {
     <IncomeClient
       incomeTypes={items}
       activeBoxes={activeBoxes.map((box) => ({ id: box.id, name: box.name }))}
+      transactionsByIncomeTypeId={transactionsByIncomeTypeId}
     />
   );
 }

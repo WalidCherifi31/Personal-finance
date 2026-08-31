@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/cn";
+import { formatAmount } from "@/lib/money";
 import { AllocationRulesEditor } from "./allocation-rules-editor";
 
 export interface IncomeTypeListItem {
@@ -16,12 +17,22 @@ export interface IncomeTypeListItem {
   rules: { financialBoxId: string; percentage: string }[];
 }
 
+export interface TransactionItem {
+  id: string;
+  date: string;
+  amount: string;
+  description: string | null;
+  distribution: string;
+}
+
 export function IncomeClient({
   incomeTypes,
   activeBoxes,
+  transactionsByIncomeTypeId,
 }: {
   incomeTypes: IncomeTypeListItem[];
   activeBoxes: { id: string; name: string }[];
+  transactionsByIncomeTypeId: Record<string, TransactionItem[]>;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(incomeTypes[0]?.id ?? null);
 
@@ -80,14 +91,40 @@ export function IncomeClient({
           {selectedId ? (
             (() => {
               const selected = incomeTypes.find((t) => t.id === selectedId)!;
+              const transactions = transactionsByIncomeTypeId[selectedId] ?? [];
               return (
-                <AllocationRulesEditor
-                  key={selected.id}
-                  incomeTypeId={selected.id}
-                  incomeTypeName={selected.name}
-                  initialRules={selected.rules}
-                  activeBoxes={activeBoxes}
-                />
+                <div>
+                  <AllocationRulesEditor
+                    key={selected.id}
+                    incomeTypeId={selected.id}
+                    incomeTypeName={selected.name}
+                    initialRules={selected.rules}
+                    activeBoxes={activeBoxes}
+                  />
+                  {transactions.length > 0 ? (
+                    <div className="mt-4 overflow-hidden rounded-2xl border border-border-subtle">
+                      <div className="grid grid-cols-[110px_130px_1.5fr_1.6fr] gap-4 border-b border-border-subtle bg-surface-sunken px-5 py-3 text-label font-semibold uppercase tracking-label text-text-muted">
+                        <span>Date</span>
+                        <span>Amount</span>
+                        <span>Description</span>
+                        <span>Distribution</span>
+                      </div>
+                      {transactions.map((tx) => (
+                        <div
+                          key={tx.id}
+                          className="grid grid-cols-[110px_130px_1.5fr_1.6fr] gap-4 border-b border-border-subtle px-5 py-3 text-sm last:border-b-0"
+                        >
+                          <span className="text-text-muted">
+                            {new Date(tx.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                          </span>
+                          <span className="tabular-nums font-semibold">{formatAmount(tx.amount)}</span>
+                          <span className="text-text-secondary">{tx.description ?? "—"}</span>
+                          <span className="text-text-secondary">{tx.distribution}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
               );
             })()
           ) : (
