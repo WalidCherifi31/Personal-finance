@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { AppHeader } from "@/components/shell/app-header";
+import { ToastProvider } from "@/components/ui/toast";
 
 export default async function AppShellLayout({
   children,
@@ -23,7 +24,9 @@ export default async function AppShellLayout({
           userName={session.user.name ?? session.user.email ?? "Account"}
           totalBalance={_sum.currentBalance?.toString() ?? "0"}
         />
-        <div className="flex-1 overflow-auto px-7 py-6">{children}</div>
+        <div className="flex-1 overflow-auto px-7 py-6">
+          <ToastProvider>{children}</ToastProvider>
+        </div>
       </div>
     </div>
   );
