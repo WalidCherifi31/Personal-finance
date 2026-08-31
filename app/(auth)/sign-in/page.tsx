@@ -20,7 +20,7 @@ export default function SignInPage() {
 
       <form action={formAction} className="mt-6 flex flex-col gap-4">
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+          <span className="text-xs font-semibold uppercase tracking-label text-text-muted">
             Email
           </span>
           <input
@@ -32,7 +32,7 @@ export default function SignInPage() {
         </label>
 
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+          <span className="text-xs font-semibold uppercase tracking-label text-text-muted">
             Password
           </span>
           <input

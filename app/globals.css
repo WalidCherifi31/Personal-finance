@@ -69,6 +69,33 @@
   --radius-2xl: 16px;
   --radius-3xl: 20px;
 
+  /* Typography scale (font-size + line-height bundled; weight/tracking applied separately) */
+  --text-display: 34px;
+  --text-display--line-height: 1.12;
+  --text-heading: 22px;
+  --text-heading--line-height: 1.25;
+  --text-title: 20px;
+  --text-title--line-height: 1.25;
+  --text-nav: 19px;
+  --text-nav--line-height: 1.2;
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 1.4;
+  --text-sm: 14px;
+  --text-sm--line-height: 1.4;
+  --text-label: 12px;
+  --text-label--line-height: 1.3;
+
+  /* Tracking */
+  --tracking-tight: -0.02em;
+  --tracking-snug: -0.01em;
+  --tracking-label: 0.09em;
+
+  /* Motion easings (durations use arbitrary values directly, e.g. duration-[380ms] —
+     Tailwind v4 has no named-duration theme namespace) */
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
   /* Shadows */
   --shadow-xs: 0 1px 2px rgba(17, 17, 17, 0.04);
   --shadow-sm: 0 1px 3px rgba(17, 17, 17, 0.06);
@@ -94,4 +121,24 @@ body {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

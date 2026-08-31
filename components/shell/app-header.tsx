@@ -35,7 +35,7 @@ export function AppHeader({
 
       <div className="flex items-center gap-4">
         <div className="text-right">
-          <div className="text-xs uppercase tracking-wide text-text-muted">
+          <div className="text-xs uppercase tracking-label text-text-muted">
             Total balance
           </div>
           <div className="tabular-nums text-[15px] font-semibold">
