@@ -8,10 +8,10 @@ export default async function HistoryPage() {
   if (!session?.user?.id) redirect("/sign-in");
   const userId = session.user.id;
 
-  const [transactions, incomeTransactions, expenses, boxes, incomeTypes, categories] = await Promise.all([
+  const [transactions, incomeTransactions, expenses, boxes, incomeTypes, categories, totalCount] = await Promise.all([
     prisma.financialTransaction.findMany({
       where: { userId },
-      orderBy: { transactionDate: "desc" },
+      orderBy: [{ transactionDate: "desc" }, { createdAt: "desc" }],
       take: 500,
       include: { financialBox: true },
     }),
@@ -26,6 +26,7 @@ export default async function HistoryPage() {
     prisma.financialBox.findMany({ where: { userId }, orderBy: { name: "asc" } }),
     prisma.incomeType.findMany({ where: { userId }, orderBy: { name: "asc" } }),
     prisma.expenseCategory.findMany({ where: { userId }, orderBy: { name: "asc" } }),
+    prisma.financialTransaction.count({ where: { userId } }),
   ]);
 
   const incomeTransactionMap = new Map(
@@ -61,6 +62,7 @@ export default async function HistoryPage() {
       boxes={boxes.map((box) => ({ id: box.id, name: box.name }))}
       incomeTypes={incomeTypes.map((it) => ({ id: it.id, name: it.name }))}
       categories={categories.map((cat) => ({ id: cat.id, name: cat.name }))}
+      totalCount={totalCount}
     />
   );
 }

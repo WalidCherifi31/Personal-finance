@@ -12,9 +12,10 @@ export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement
   options: SelectOption[];
   placeholder?: string;
   size?: "sm" | "md";
+  clearable?: boolean;
 }
 
-export function Select({ options, placeholder, size = "md", className, ...props }: SelectProps) {
+export function Select({ options, placeholder, size = "md", clearable = false, className, ...props }: SelectProps) {
   const classes = cn(
     "rounded-lg border border-border-default bg-surface-card text-[15px] text-text-body",
     size === "sm" ? "px-3 py-2" : "px-3.5 py-3",
@@ -24,7 +25,7 @@ export function Select({ options, placeholder, size = "md", className, ...props 
   return (
     <select className={classes} {...props}>
       {placeholder ? (
-        <option value="" disabled>
+        <option value="" disabled={!clearable}>
           {placeholder}
         </option>
       ) : null}

@@ -96,8 +96,12 @@ export default async function DashboardPage() {
           </div>
         </div>
         <div className="flex gap-3">
-          <Button variant="secondary">Add expense</Button>
-          <Button>Add income</Button>
+          <Link href="/expenses">
+            <Button variant="secondary">Add expense</Button>
+          </Link>
+          <Link href="/income">
+            <Button>Add income</Button>
+          </Link>
         </div>
       </div>
 

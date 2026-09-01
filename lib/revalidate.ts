@@ -10,6 +10,8 @@ export function revalidateFinancialViews(boxIds: string[], debtIds: string[] = [
   revalidatePath("/expenses");
   revalidatePath("/commitments");
   revalidatePath("/debts");
+  revalidatePath("/history");
+  revalidatePath("/settings");
   for (const debtId of debtIds) {
     revalidatePath(`/debts/${debtId}`);
   }

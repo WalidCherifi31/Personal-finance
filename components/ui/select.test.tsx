@@ -17,6 +17,11 @@ describe("Select", () => {
     expect(screen.getByRole("option", { name: "Box B" })).toBeInTheDocument();
   });
 
+  it("renders a non-disabled placeholder when clearable", () => {
+    render(<Select options={options} placeholder="All boxes" clearable onChange={() => {}} />);
+    expect(screen.getByRole("option", { name: "All boxes" })).not.toBeDisabled();
+  });
+
   it("calls onChange with the selected value", async () => {
     const onChange = vi.fn();
     render(<Select options={options} value="a" onChange={onChange} />);

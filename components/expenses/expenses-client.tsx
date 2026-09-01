@@ -88,6 +88,7 @@ export function ExpensesClient({
               onChange={(e) => setBoxFilter(e.target.value)}
               options={activeBoxes.map((box) => ({ value: box.id, label: box.name }))}
               aria-label="Filter by box"
+              clearable
             />
             <Select
               size="sm"
@@ -96,6 +97,7 @@ export function ExpensesClient({
               onChange={(e) => setCategoryFilter(e.target.value)}
               options={categories.map((cat) => ({ value: cat.id, label: cat.name }))}
               aria-label="Filter by category"
+              clearable
             />
           </div>
 
