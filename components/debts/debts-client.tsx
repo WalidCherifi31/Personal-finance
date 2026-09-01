@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { formatAmount } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
+import { AddDebtDrawer } from "./add-debt-drawer";
 
 export interface DebtListItem {
   id: string;
@@ -29,6 +30,7 @@ function debtStatus(debt: DebtListItem, today: Date): DebtStatus {
 
 export function DebtsClient({ debts }: { debts: DebtListItem[] }) {
   const [tab, setTab] = useState("i-owe");
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const today = useMemo(() => new Date(), []);
 
   const stats = useMemo(() => {
@@ -54,7 +56,7 @@ export function DebtsClient({ debts }: { debts: DebtListItem[] }) {
           <h1 className="text-display font-extrabold tracking-tight text-text-strong">Debts</h1>
           <p className="mt-1 text-text-secondary">Track what you owe and what's owed to you.</p>
         </div>
-        <Button>Add debt</Button>
+        <Button onClick={() => setDrawerOpen(true)}>Add debt</Button>
       </div>
 
       <div className="grid grid-cols-3 gap-4">
@@ -82,7 +84,11 @@ export function DebtsClient({ debts }: { debts: DebtListItem[] }) {
       />
 
       {debts.length === 0 ? (
-        <EmptyState icon="credit-card" message="No debts yet" action={<Button>Add debt</Button>} />
+        <EmptyState
+          icon="credit-card"
+          message="No debts yet"
+          action={<Button onClick={() => setDrawerOpen(true)}>Add debt</Button>}
+        />
       ) : rows.length === 0 ? (
         <EmptyState
           icon="credit-card"
@@ -136,6 +142,8 @@ export function DebtsClient({ debts }: { debts: DebtListItem[] }) {
           })}
         </div>
       )}
+
+      <AddDebtDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>
   );
 }
