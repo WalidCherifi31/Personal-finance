@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
 import { useToast } from "@/components/ui/toast";
+import { formatDate } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { restoreBoxAction, type BoxFormState } from "@/lib/boxes/actions";
 import { BoxFormDrawer } from "./box-form-drawer";
@@ -85,7 +86,7 @@ export function BoxesListClient({
               <span className="tabular-nums">{formatAmount(box.currentBalance)}</span>
               <span className="tabular-nums text-text-secondary">{formatAmount(box.totalIncome)}</span>
               <span className="tabular-nums text-text-secondary">{formatAmount(box.totalExpenses)}</span>
-              <span className="text-text-muted">{new Date(box.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+              <span className="text-text-muted">{formatDate(box.createdAt, "full")}</span>
               <Icon name="chevron-right" size={16} className="text-text-muted" />
             </Link>
           ))}

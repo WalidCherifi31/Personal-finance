@@ -7,6 +7,9 @@ import { formatAmount } from "@/lib/money";
 import { StatTile } from "@/components/dashboard/stat-tile";
 import { AllocationChart } from "@/components/dashboard/allocation-chart";
 import { BoxBalanceBreakdown } from "@/components/dashboard/box-balance-breakdown";
+import { formatDate } from "@/lib/dates";
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -75,7 +78,7 @@ export default async function DashboardPage() {
   const monthLabels = Array.from(monthBuckets.keys()).map((key) => {
     const [year, month] = key.split("-").map(Number);
     return {
-      label: new Date(year, month, 1).toLocaleDateString("en-US", { month: "short" }),
+      label: MONTH_NAMES[month],
       ...monthBuckets.get(key)!,
     };
   });
@@ -157,7 +160,7 @@ export default async function DashboardPage() {
                 <div>
                   <div className="font-medium text-text-strong">{tx.incomeType.name}</div>
                   <div className="text-sm text-text-muted">
-                    {tx.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    {formatDate(tx.date, "short")}
                   </div>
                 </div>
                 <div className="tabular-nums font-semibold">{formatAmount(String(tx.amount))}</div>
@@ -192,7 +195,7 @@ export default async function DashboardPage() {
                   <div>
                     <div className="font-medium text-text-strong">{payment.commitment.name}</div>
                     <div className="text-sm text-text-muted">
-                      Due {payment.dueDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                      Due {formatDate(payment.dueDate, "short")}
                     </div>
                   </div>
                   <div className="flex items-center gap-3">

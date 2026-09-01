@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useActionState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { formatDate } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { archiveBoxAction, type BoxFormState } from "@/lib/boxes/actions";
 import { BoxFormDrawer } from "./box-form-drawer";
@@ -103,7 +104,7 @@ export function BoxDetailClient({ box }: { box: BoxDetailData }) {
               className="grid grid-cols-[110px_1.1fr_1.6fr_130px] gap-4 border-b border-border-subtle px-5 py-3 text-sm last:border-b-0"
             >
               <span className="text-text-muted">
-                {new Date(tx.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                {formatDate(tx.date, "short")}
               </span>
               <span>{tx.type}</span>
               <span className="text-text-secondary">{tx.description ?? "—"}</span>

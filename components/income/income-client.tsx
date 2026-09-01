@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/cn";
+import { formatDate } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { AllocationRulesEditor } from "./allocation-rules-editor";
 import { IncomeTypeFormDrawer } from "./income-type-form-drawer";
@@ -136,7 +137,7 @@ export function IncomeClient({
                           className="grid grid-cols-[110px_130px_1.5fr_1.6fr] gap-4 border-b border-border-subtle px-5 py-3 text-sm last:border-b-0"
                         >
                           <span className="text-text-muted">
-                            {new Date(tx.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                            {formatDate(tx.date, "short")}
                           </span>
                           <span className="tabular-nums font-semibold">{formatAmount(tx.amount)}</span>
                           <span className="text-text-secondary">{tx.description ?? "—"}</span>
