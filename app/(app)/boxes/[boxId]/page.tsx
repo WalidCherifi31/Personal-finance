@@ -2,14 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { BoxDetailClient, type BoxDetailData } from "@/components/boxes/box-detail-client";
-
-const TRANSACTION_TYPE_LABELS: Record<string, string> = {
-  INCOME_ALLOCATION: "Income allocation",
-  EXPENSE: "Expense",
-  COMMITMENT_PAYMENT: "Commitment payment",
-  DEBT_PAYMENT: "Debt payment",
-  MANUAL_ADJUSTMENT: "Manual adjustment",
-};
+import { TRANSACTION_TYPE_LABELS } from "@/lib/transaction-labels";
 
 export default async function BoxDetailPage({
   params,
