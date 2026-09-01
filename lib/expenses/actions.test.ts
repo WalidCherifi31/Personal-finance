@@ -12,7 +12,7 @@ vi.mock("next/cache", () => ({
 }));
 
 import { auth } from "@/auth";
-import { createExpenseCategoryAction } from "./actions";
+import { createExpenseCategoryAction, createExpenseAction } from "./actions";
 
 async function createTestUser(email = "expenses-test@example.com") {
   return prisma.user.create({
@@ -77,5 +77,118 @@ describe("createExpenseCategoryAction", () => {
     expect(resultB).toBeUndefined();
     const total = await prisma.expenseCategory.count({ where: { name: "Food" } });
     expect(total).toBe(2);
+  });
+});
+
+function expenseFormData(fields: {
+  financialBoxId: string;
+  categoryId: string;
+  amount: string;
+  date: string;
+  description?: string;
+}) {
+  const fd = new FormData();
+  fd.set("financialBoxId", fields.financialBoxId);
+  fd.set("categoryId", fields.categoryId);
+  fd.set("amount", fields.amount);
+  fd.set("date", fields.date);
+  if (fields.description) fd.set("description", fields.description);
+  return fd;
+}
+
+describe("createExpenseAction", () => {
+  afterEach(resetDb);
+
+  async function setup() {
+    const user = await createTestUser();
+    vi.mocked(auth).mockResolvedValue({ user: { id: user.id } } as never);
+    const box = await prisma.financialBox.create({
+      data: { userId: user.id, name: "Daily Expenses", currentBalance: "100.000" },
+    });
+    const category = await prisma.expenseCategory.create({ data: { userId: user.id, name: "Food" } });
+    return { user, box, category };
+  }
+
+  it("creates an expense, debits the box, and records a ledger transaction", async () => {
+    const { box, category } = await setup();
+
+    const result = await createExpenseAction(
+      undefined,
+      expenseFormData({
+        financialBoxId: box.id,
+        categoryId: category.id,
+        amount: "25.000",
+        date: "2026-08-30",
+        description: "Groceries",
+      }),
+    );
+
+    expect(result).toBeUndefined();
+    const updatedBox = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(updatedBox.currentBalance.toString()).toBe("75");
+    expect(updatedBox.totalExpenses.toString()).toBe("25");
+    const expense = await prisma.expense.findFirstOrThrow({ where: { financialBoxId: box.id } });
+    expect(expense.amount.toString()).toBe("25");
+    const transaction = await prisma.financialTransaction.findFirstOrThrow({
+      where: { financialBoxId: box.id, transactionType: "EXPENSE" },
+    });
+    expect(transaction).toMatchObject({ direction: "OUT" });
+    expect(transaction.referenceId).toBe(expense.id);
+  });
+
+  it("rejects an expense that would exceed the box's balance", async () => {
+    const { box, category } = await setup();
+
+    const result = await createExpenseAction(
+      undefined,
+      expenseFormData({ financialBoxId: box.id, categoryId: category.id, amount: "150.000", date: "2026-08-30" }),
+    );
+
+    expect(result?.error).toBeTruthy();
+    const unchanged = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(unchanged.currentBalance.toString()).toBe("100");
+    await expect(prisma.expense.findFirst({ where: { financialBoxId: box.id } })).resolves.toBeNull();
+  });
+
+  it("rejects an archived box", async () => {
+    const { box, category } = await setup();
+    await prisma.financialBox.update({ where: { id: box.id }, data: { status: "ARCHIVED" } });
+
+    const result = await createExpenseAction(
+      undefined,
+      expenseFormData({ financialBoxId: box.id, categoryId: category.id, amount: "10.000", date: "2026-08-30" }),
+    );
+
+    expect(result?.error).toBeTruthy();
+    await expect(prisma.expense.findFirst({ where: { financialBoxId: box.id } })).resolves.toBeNull();
+  });
+
+  it("refuses to create an expense against a box owned by a different user", async () => {
+    const { box, category } = await setup();
+    const attacker = await createTestUser("attacker-expenses@example.com");
+    vi.mocked(auth).mockResolvedValue({ user: { id: attacker.id } } as never);
+
+    const result = await createExpenseAction(
+      undefined,
+      expenseFormData({ financialBoxId: box.id, categoryId: category.id, amount: "10.000", date: "2026-08-30" }),
+    );
+
+    expect(result?.error).toBeTruthy();
+    const unchanged = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(unchanged.currentBalance.toString()).toBe("100");
+  });
+
+  it("refuses to use a category owned by a different user", async () => {
+    const { box } = await setup();
+    const otherUser = await createTestUser("other-expenses@example.com");
+    const otherCategory = await prisma.expenseCategory.create({ data: { userId: otherUser.id, name: "Not mine" } });
+
+    const result = await createExpenseAction(
+      undefined,
+      expenseFormData({ financialBoxId: box.id, categoryId: otherCategory.id, amount: "10.000", date: "2026-08-30" }),
+    );
+
+    expect(result?.error).toBeTruthy();
+    await expect(prisma.expense.findFirst({ where: { financialBoxId: box.id } })).resolves.toBeNull();
   });
 });
