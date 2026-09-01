@@ -2,17 +2,11 @@
 
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { revalidateFinancialViews } from "@/lib/revalidate";
+import { requireUserId } from "@/lib/auth/require-user-id";
 
 export type BoxFormState = { error?: string } | undefined;
-
-async function requireUserId(): Promise<string> {
-  const session = await auth();
-  if (!session?.user?.id) throw new Error("Unauthorized");
-  return session.user.id;
-}
 
 const boxSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),
