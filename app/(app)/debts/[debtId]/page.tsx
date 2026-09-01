@@ -20,6 +20,7 @@ export default async function DebtDetailPage({
     prisma.debtPayment.findMany({
       where: { debtId: debt.id },
       orderBy: { paymentDate: "desc" },
+      take: 100,
       include: { financialBox: true },
     }),
     prisma.financialBox.findMany({ where: { userId: session.user.id, status: "ACTIVE" }, orderBy: { name: "asc" } }),

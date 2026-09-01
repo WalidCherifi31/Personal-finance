@@ -167,6 +167,43 @@ describe("createDebtAction", () => {
     expect(result?.error).toBeTruthy();
     await expect(prisma.debt.findFirst({ where: { name: "Zero debt" } })).resolves.toBeNull();
   });
+
+  it("returns a friendly error instead of throwing when originalAmount overflows Decimal(14,3)", async () => {
+    await setup();
+
+    const result = await createDebtAction(
+      undefined,
+      debtFormData({
+        name: "Overflow debt",
+        direction: "I_OWE",
+        personName: "Someone",
+        originalAmount: "99999999999999.000",
+        startDate: "2026-01-01",
+      }),
+    );
+
+    expect(result?.error).toBeTruthy();
+    await expect(prisma.debt.findFirst({ where: { name: "Overflow debt" } })).resolves.toBeNull();
+  });
+
+  it("rejects a dueDate earlier than the startDate", async () => {
+    await setup();
+
+    const result = await createDebtAction(
+      undefined,
+      debtFormData({
+        name: "Backwards debt",
+        direction: "I_OWE",
+        personName: "Someone",
+        originalAmount: "100.000",
+        startDate: "2026-01-01",
+        dueDate: "2025-12-01",
+      }),
+    );
+
+    expect(result?.error).toBeTruthy();
+    await expect(prisma.debt.findFirst({ where: { name: "Backwards debt" } })).resolves.toBeNull();
+  });
 });
 
 function paymentFormData(fields: {
@@ -397,5 +434,27 @@ describe("recordDebtPaymentAction", () => {
     expect(finalDebt.remainingAmount.toString()).toBe("40");
     const paymentCount = await prisma.debtPayment.count({ where: { debtId: debt.id } });
     expect(paymentCount).toBe(1);
+  });
+
+  it("zeroes remainingAmount exactly when a payment equals the full remaining balance, then rejects a further payment", async () => {
+    const { box, debt } = await setupOwedToMe();
+
+    const result = await recordDebtPaymentAction(
+      debt.id,
+      undefined,
+      paymentFormData({ financialBoxId: box.id, amount: "500.000", paymentDate: "2026-08-18" }),
+    );
+
+    expect(result).toBeUndefined();
+    const finalDebt = await prisma.debt.findUniqueOrThrow({ where: { id: debt.id } });
+    expect(finalDebt.remainingAmount.toString()).toBe("0");
+    expect(finalDebt.remainingAmount.isZero()).toBe(true);
+
+    const secondAttempt = await recordDebtPaymentAction(
+      debt.id,
+      undefined,
+      paymentFormData({ financialBoxId: box.id, amount: "10.000", paymentDate: "2026-08-19" }),
+    );
+    expect(secondAttempt?.error).toBeTruthy();
   });
 });

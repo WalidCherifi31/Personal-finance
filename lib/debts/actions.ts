@@ -7,26 +7,31 @@ import { requireUserId } from "@/lib/auth/require-user-id";
 import type { ActionFormState } from "@/lib/auth/action-form-state";
 import { revalidateFinancialViews } from "@/lib/revalidate";
 
-const debtSchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
-  direction: z.enum(["I_OWE", "OWED_TO_ME"], { message: "Choose a direction" }),
-  personName: z.string().trim().min(1, "Person or organization is required"),
-  originalAmount: z
-    .string()
-    .trim()
-    .refine((v) => !Number.isNaN(Number(v)) && Number(v) > 0, "Enter a valid amount"),
-  startDate: z.string().min(1, "Start date is required"),
-  dueDate: z.string().optional(),
-  installmentAmount: z
-    .string()
-    .trim()
-    .optional()
-    .refine(
-      (v) => v === undefined || v === "" || (!Number.isNaN(Number(v)) && Number(v) > 0),
-      "Enter a valid installment amount",
-    ),
-  description: z.string().trim().optional(),
-});
+const debtSchema = z
+  .object({
+    name: z.string().trim().min(1, "Name is required"),
+    direction: z.enum(["I_OWE", "OWED_TO_ME"], { message: "Choose a direction" }),
+    personName: z.string().trim().min(1, "Person or organization is required"),
+    originalAmount: z
+      .string()
+      .trim()
+      .refine((v) => !Number.isNaN(Number(v)) && Number(v) > 0, "Enter a valid amount"),
+    startDate: z.string().min(1, "Start date is required"),
+    dueDate: z.string().optional(),
+    installmentAmount: z
+      .string()
+      .trim()
+      .optional()
+      .refine(
+        (v) => v === undefined || v === "" || (!Number.isNaN(Number(v)) && Number(v) > 0),
+        "Enter a valid installment amount",
+      ),
+    description: z.string().trim().optional(),
+  })
+  .refine((data) => !data.dueDate || new Date(data.startDate) <= new Date(data.dueDate), {
+    message: "Due date must be on or after the start date",
+    path: ["dueDate"],
+  });
 
 export async function createDebtAction(
   _prevState: ActionFormState,
@@ -53,20 +58,25 @@ export async function createDebtAction(
       ? new Prisma.Decimal(parsed.data.installmentAmount)
       : undefined;
 
-  await prisma.debt.create({
-    data: {
-      userId,
-      name: parsed.data.name,
-      direction: parsed.data.direction,
-      personName: parsed.data.personName,
-      originalAmount,
-      remainingAmount: originalAmount,
-      installmentAmount,
-      startDate: new Date(parsed.data.startDate),
-      dueDate: parsed.data.dueDate ? new Date(parsed.data.dueDate) : undefined,
-      description: parsed.data.description,
-    },
-  });
+  try {
+    await prisma.debt.create({
+      data: {
+        userId,
+        name: parsed.data.name,
+        direction: parsed.data.direction,
+        personName: parsed.data.personName,
+        originalAmount,
+        remainingAmount: originalAmount,
+        installmentAmount,
+        startDate: new Date(parsed.data.startDate),
+        dueDate: parsed.data.dueDate ? new Date(parsed.data.dueDate) : undefined,
+        description: parsed.data.description,
+      },
+    });
+  } catch (error) {
+    if (error instanceof Error) return { error: error.message };
+    throw error;
+  }
 
   revalidateFinancialViews([]);
 }

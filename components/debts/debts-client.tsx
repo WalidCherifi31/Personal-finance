@@ -54,7 +54,7 @@ export function DebtsClient({ debts }: { debts: DebtListItem[] }) {
       <div className="flex items-end justify-between">
         <div>
           <h1 className="text-display font-extrabold tracking-tight text-text-strong">Debts</h1>
-          <p className="mt-1 text-text-secondary">Track what you owe and what's owed to you.</p>
+          <p className="mt-1 text-text-secondary">Track what you owe and what&apos;s owed to you.</p>
         </div>
         <Button onClick={() => setDrawerOpen(true)}>Add debt</Button>
       </div>
