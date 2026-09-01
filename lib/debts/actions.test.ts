@@ -7,7 +7,7 @@ vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { auth } from "@/auth";
-import { createDebtAction } from "./actions";
+import { createDebtAction, recordDebtPaymentAction } from "./actions";
 
 async function createTestUser(email = "debts-test@example.com") {
   return prisma.user.create({
@@ -166,5 +166,236 @@ describe("createDebtAction", () => {
 
     expect(result?.error).toBeTruthy();
     await expect(prisma.debt.findFirst({ where: { name: "Zero debt" } })).resolves.toBeNull();
+  });
+});
+
+function paymentFormData(fields: {
+  financialBoxId: string;
+  amount: string;
+  paymentDate: string;
+  description?: string;
+}) {
+  const fd = new FormData();
+  fd.set("financialBoxId", fields.financialBoxId);
+  fd.set("amount", fields.amount);
+  fd.set("paymentDate", fields.paymentDate);
+  if (fields.description) fd.set("description", fields.description);
+  return fd;
+}
+
+describe("recordDebtPaymentAction", () => {
+  afterEach(resetDb);
+
+  async function setupIOwe() {
+    const user = await createTestUser("iowe-debts@example.com");
+    vi.mocked(auth).mockResolvedValue({ user: { id: user.id } } as never);
+    const box = await prisma.financialBox.create({
+      data: { userId: user.id, name: "Commitments", currentBalance: "100.000" },
+    });
+    const debt = await prisma.debt.create({
+      data: {
+        userId: user.id,
+        name: "Personal loan",
+        direction: "I_OWE",
+        personName: "Ahmed",
+        originalAmount: "2000.000",
+        remainingAmount: "2000.000",
+        startDate: new Date("2026-01-01"),
+      },
+    });
+    return { user, box, debt };
+  }
+
+  async function setupOwedToMe() {
+    const user = await createTestUser("owedtome-debts@example.com");
+    vi.mocked(auth).mockResolvedValue({ user: { id: user.id } } as never);
+    const box = await prisma.financialBox.create({
+      data: { userId: user.id, name: "Daily Expenses", currentBalance: "100.000" },
+    });
+    const debt = await prisma.debt.create({
+      data: {
+        userId: user.id,
+        name: "Money lent to Sara",
+        direction: "OWED_TO_ME",
+        personName: "Sara",
+        originalAmount: "500.000",
+        remainingAmount: "500.000",
+        startDate: new Date("2026-01-01"),
+      },
+    });
+    return { user, box, debt };
+  }
+
+  it("records an I_OWE payment: debits the box, decrements remainingAmount, records the ledger", async () => {
+    const { box, debt } = await setupIOwe();
+
+    const result = await recordDebtPaymentAction(
+      debt.id,
+      undefined,
+      paymentFormData({ financialBoxId: box.id, amount: "60.000", paymentDate: "2026-08-05" }),
+    );
+
+    expect(result).toBeUndefined();
+    const updatedBox = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(updatedBox.currentBalance.toString()).toBe("40");
+    expect(updatedBox.totalExpenses.toString()).toBe("60");
+    const updatedDebt = await prisma.debt.findUniqueOrThrow({ where: { id: debt.id } });
+    expect(updatedDebt.remainingAmount.toString()).toBe("1940");
+    const payment = await prisma.debtPayment.findFirstOrThrow({ where: { debtId: debt.id } });
+    expect(payment.amount.toString()).toBe("60");
+    expect(payment.financialBoxId).toBe(box.id);
+    const transaction = await prisma.financialTransaction.findFirstOrThrow({
+      where: { financialBoxId: box.id, transactionType: "DEBT_PAYMENT" },
+    });
+    expect(transaction.direction).toBe("OUT");
+    expect(transaction.referenceId).toBe(payment.id);
+  });
+
+  it("records an OWED_TO_ME payment: credits the box, decrements remainingAmount", async () => {
+    const { box, debt } = await setupOwedToMe();
+
+    const result = await recordDebtPaymentAction(
+      debt.id,
+      undefined,
+      paymentFormData({ financialBoxId: box.id, amount: "100.000", paymentDate: "2026-08-18" }),
+    );
+
+    expect(result).toBeUndefined();
+    const updatedBox = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(updatedBox.currentBalance.toString()).toBe("200");
+    expect(updatedBox.totalIncome.toString()).toBe("100");
+    const updatedDebt = await prisma.debt.findUniqueOrThrow({ where: { id: debt.id } });
+    expect(updatedDebt.remainingAmount.toString()).toBe("400");
+    const transaction = await prisma.financialTransaction.findFirstOrThrow({
+      where: { financialBoxId: box.id, transactionType: "DEBT_PAYMENT" },
+    });
+    expect(transaction.direction).toBe("IN");
+  });
+
+  it("rejects a payment exceeding the remaining balance of the debt", async () => {
+    const { box, debt } = await setupIOwe();
+
+    const result = await recordDebtPaymentAction(
+      debt.id,
+      undefined,
+      paymentFormData({ financialBoxId: box.id, amount: "2500.000", paymentDate: "2026-08-05" }),
+    );
+
+    expect(result?.error).toBeTruthy();
+    const unchangedDebt = await prisma.debt.findUniqueOrThrow({ where: { id: debt.id } });
+    expect(unchangedDebt.remainingAmount.toString()).toBe("2000");
+    await expect(prisma.debtPayment.findFirst({ where: { debtId: debt.id } })).resolves.toBeNull();
+  });
+
+  it("rejects a payment against a fully paid debt", async () => {
+    const { box, debt } = await setupIOwe();
+    await prisma.debt.update({ where: { id: debt.id }, data: { remainingAmount: "0" } });
+
+    const result = await recordDebtPaymentAction(
+      debt.id,
+      undefined,
+      paymentFormData({ financialBoxId: box.id, amount: "10.000", paymentDate: "2026-08-05" }),
+    );
+
+    expect(result?.error).toBeTruthy();
+    await expect(prisma.debtPayment.findFirst({ where: { debtId: debt.id } })).resolves.toBeNull();
+  });
+
+  it("rejects an I_OWE payment that would exceed the box's balance", async () => {
+    const { box, debt } = await setupIOwe();
+
+    const result = await recordDebtPaymentAction(
+      debt.id,
+      undefined,
+      paymentFormData({ financialBoxId: box.id, amount: "150.000", paymentDate: "2026-08-05" }),
+    );
+
+    expect(result?.error).toBeTruthy();
+    const unchangedBox = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(unchangedBox.currentBalance.toString()).toBe("100");
+    const unchangedDebt = await prisma.debt.findUniqueOrThrow({ where: { id: debt.id } });
+    expect(unchangedDebt.remainingAmount.toString()).toBe("2000");
+    await expect(prisma.debtPayment.findFirst({ where: { debtId: debt.id } })).resolves.toBeNull();
+  });
+
+  it("rejects an archived box", async () => {
+    const { box, debt } = await setupIOwe();
+    await prisma.financialBox.update({ where: { id: box.id }, data: { status: "ARCHIVED" } });
+
+    const result = await recordDebtPaymentAction(
+      debt.id,
+      undefined,
+      paymentFormData({ financialBoxId: box.id, amount: "10.000", paymentDate: "2026-08-05" }),
+    );
+
+    expect(result?.error).toBeTruthy();
+    const unchangedDebt = await prisma.debt.findUniqueOrThrow({ where: { id: debt.id } });
+    expect(unchangedDebt.remainingAmount.toString()).toBe("2000");
+  });
+
+  it("refuses to pay a debt owned by a different user", async () => {
+    const { box, debt } = await setupIOwe();
+    const attacker = await createTestUser("attacker-debts@example.com");
+    vi.mocked(auth).mockResolvedValue({ user: { id: attacker.id } } as never);
+
+    const result = await recordDebtPaymentAction(
+      debt.id,
+      undefined,
+      paymentFormData({ financialBoxId: box.id, amount: "10.000", paymentDate: "2026-08-05" }),
+    );
+
+    expect(result?.error).toBeTruthy();
+    const unchangedDebt = await prisma.debt.findUniqueOrThrow({ where: { id: debt.id } });
+    expect(unchangedDebt.remainingAmount.toString()).toBe("2000");
+  });
+
+  it("refuses to use a box owned by a different user", async () => {
+    const { debt } = await setupIOwe();
+    const otherUser = await createTestUser("other-debts@example.com");
+    const otherBox = await prisma.financialBox.create({
+      data: { userId: otherUser.id, name: "Not mine", currentBalance: "500.000" },
+    });
+
+    const result = await recordDebtPaymentAction(
+      debt.id,
+      undefined,
+      paymentFormData({ financialBoxId: otherBox.id, amount: "10.000", paymentDate: "2026-08-05" }),
+    );
+
+    expect(result?.error).toBeTruthy();
+    const unchangedDebt = await prisma.debt.findUniqueOrThrow({ where: { id: debt.id } });
+    expect(unchangedDebt.remainingAmount.toString()).toBe("2000");
+  });
+
+  it("only allows one of two concurrent payments to succeed when only one fits the debt's remaining balance", async () => {
+    const { box, debt } = await setupIOwe();
+    await prisma.financialBox.update({ where: { id: box.id }, data: { currentBalance: "1000.000" } });
+    await prisma.debt.update({ where: { id: debt.id }, data: { remainingAmount: "100.000" } });
+
+    // Warm the connection pool so both concurrent calls interleave for real,
+    // rather than serializing behind a cold connection handshake.
+    await Promise.all([prisma.$queryRaw`SELECT 1`, prisma.$queryRaw`SELECT 1`]);
+
+    const [resultA, resultB] = await Promise.all([
+      recordDebtPaymentAction(
+        debt.id,
+        undefined,
+        paymentFormData({ financialBoxId: box.id, amount: "60.000", paymentDate: "2026-08-05" }),
+      ),
+      recordDebtPaymentAction(
+        debt.id,
+        undefined,
+        paymentFormData({ financialBoxId: box.id, amount: "60.000", paymentDate: "2026-08-05" }),
+      ),
+    ]);
+
+    const results = [resultA, resultB];
+    expect(results.filter((r) => r === undefined)).toHaveLength(1);
+    expect(results.filter((r) => r?.error)).toHaveLength(1);
+
+    const finalDebt = await prisma.debt.findUniqueOrThrow({ where: { id: debt.id } });
+    expect(finalDebt.remainingAmount.toString()).toBe("40");
+    const paymentCount = await prisma.debtPayment.count({ where: { debtId: debt.id } });
+    expect(paymentCount).toBe(1);
   });
 });

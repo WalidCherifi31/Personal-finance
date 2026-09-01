@@ -70,3 +70,104 @@ export async function createDebtAction(
 
   revalidateFinancialViews([]);
 }
+
+const debtPaymentSchema = z.object({
+  financialBoxId: z.string().min(1, "Select a financial box"),
+  amount: z
+    .string()
+    .trim()
+    .refine((v) => !Number.isNaN(Number(v)) && Number(v) > 0, "Enter a valid amount"),
+  paymentDate: z.string().min(1, "Payment date is required"),
+  description: z.string().trim().optional(),
+});
+
+export async function recordDebtPaymentAction(
+  debtId: string,
+  _prevState: ActionFormState,
+  formData: FormData,
+): Promise<ActionFormState> {
+  const userId = await requireUserId();
+  const parsed = debtPaymentSchema.safeParse({
+    financialBoxId: formData.get("financialBoxId"),
+    amount: formData.get("amount"),
+    paymentDate: formData.get("paymentDate"),
+    description: formData.get("description") || undefined,
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  const amount = new Prisma.Decimal(parsed.data.amount);
+  let affectedBoxId: string | null = null;
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const debt = await tx.debt.findFirst({ where: { id: debtId, userId } });
+      if (!debt) throw new Error("Debt not found");
+      if (debt.remainingAmount.isZero()) throw new Error("This debt is already fully paid");
+      if (amount.greaterThan(debt.remainingAmount)) {
+        throw new Error("This payment exceeds the remaining balance of this debt");
+      }
+
+      const debtUpdateResult = await tx.debt.updateMany({
+        where: { id: debtId, userId, remainingAmount: { gte: amount } },
+        data: { remainingAmount: { decrement: amount } },
+      });
+      if (debtUpdateResult.count === 0) {
+        throw new Error("This payment exceeds the remaining balance of this debt");
+      }
+
+      const box = await tx.financialBox.findFirst({
+        where: { id: parsed.data.financialBoxId, userId, status: "ACTIVE" },
+      });
+      if (!box) throw new Error("Financial box not found");
+
+      const isCredit = debt.direction === "OWED_TO_ME";
+      const boxUpdateResult = await tx.financialBox.updateMany({
+        where: {
+          id: box.id,
+          userId,
+          status: "ACTIVE",
+          ...(isCredit ? {} : { currentBalance: { gte: amount } }),
+        },
+        data: isCredit
+          ? { currentBalance: { increment: amount }, totalIncome: { increment: amount } }
+          : { currentBalance: { decrement: amount }, totalExpenses: { increment: amount } },
+      });
+      if (boxUpdateResult.count === 0) {
+        throw new Error("This box doesn't have enough balance for this payment");
+      }
+
+      const payment = await tx.debtPayment.create({
+        data: {
+          debtId: debt.id,
+          financialBoxId: box.id,
+          amount,
+          paymentDate: new Date(parsed.data.paymentDate),
+          description: parsed.data.description,
+        },
+      });
+
+      await tx.financialTransaction.create({
+        data: {
+          userId,
+          financialBoxId: box.id,
+          transactionType: "DEBT_PAYMENT",
+          amount,
+          direction: isCredit ? "IN" : "OUT",
+          referenceType: "DebtPayment",
+          referenceId: payment.id,
+          description: parsed.data.description ?? `${debt.name} payment`,
+          transactionDate: new Date(parsed.data.paymentDate),
+        },
+      });
+
+      affectedBoxId = box.id;
+    });
+  } catch (error) {
+    if (error instanceof Error) return { error: error.message };
+    throw error;
+  }
+
+  revalidateFinancialViews(affectedBoxId ? [affectedBoxId] : [], [debtId]);
+}
