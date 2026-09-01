@@ -195,6 +195,10 @@ describe("createExpenseAction", () => {
   it("only allows one of two concurrent expenses to succeed when the box can cover only one", async () => {
     const { box, category } = await setup();
 
+    // Warm the connection pool so both concurrent calls interleave for real,
+    // rather than serializing behind a cold connection handshake.
+    await Promise.all([prisma.$queryRaw`SELECT 1`, prisma.$queryRaw`SELECT 1`]);
+
     const [resultA, resultB] = await Promise.all([
       createExpenseAction(
         undefined,

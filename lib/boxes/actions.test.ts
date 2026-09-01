@@ -287,6 +287,10 @@ describe("recordManualAdjustmentAction", () => {
       data: { userId: user.id, name: "Savings", currentBalance: "100.000" },
     });
 
+    // Warm the connection pool so both concurrent calls interleave for real,
+    // rather than serializing behind a cold connection handshake.
+    await Promise.all([prisma.$queryRaw`SELECT 1`, prisma.$queryRaw`SELECT 1`]);
+
     const [resultA, resultB] = await Promise.all([
       recordManualAdjustmentAction(box.id, undefined, adjustmentFormData("-60.000")),
       recordManualAdjustmentAction(box.id, undefined, adjustmentFormData("-60.000")),
