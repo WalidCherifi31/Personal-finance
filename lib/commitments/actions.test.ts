@@ -7,7 +7,7 @@ vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { auth } from "@/auth";
-import { createCommitmentAction } from "./actions";
+import { createCommitmentAction, payCommitmentAction } from "./actions";
 
 async function createTestUser(email = "commitments-test@example.com") {
   return prisma.user.create({
@@ -200,5 +200,130 @@ describe("createCommitmentAction", () => {
     const unchanged = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
     expect(unchanged.currentBalance.toString()).toBe("0");
     expect(unchanged.totalExpenses.toString()).toBe("0");
+  });
+});
+
+function payFormData() {
+  return new FormData();
+}
+
+describe("payCommitmentAction", () => {
+  afterEach(resetDb);
+
+  async function setup() {
+    const user = await createTestUser("pay-commitments@example.com");
+    vi.mocked(auth).mockResolvedValue({ user: { id: user.id } } as never);
+    const box = await prisma.financialBox.create({
+      data: { userId: user.id, name: "Commitments", currentBalance: "100.000" },
+    });
+    const commitment = await prisma.commitment.create({
+      data: {
+        userId: user.id,
+        financialBoxId: box.id,
+        name: "Internet",
+        monthlyAmount: "25.000",
+        startDate: new Date("2026-01-01"),
+        endDate: new Date("2026-12-31"),
+        dueDay: 5,
+      },
+    });
+    const payment = await prisma.commitmentPayment.create({
+      data: {
+        commitmentId: commitment.id,
+        financialBoxId: box.id,
+        amount: "25.000",
+        dueDate: new Date("2026-08-05"),
+        status: "PENDING",
+      },
+    });
+    return { user, box, commitment, payment };
+  }
+
+  it("pays a pending commitment, debits the box, and records a ledger transaction", async () => {
+    const { box, payment } = await setup();
+
+    const result = await payCommitmentAction(payment.id, undefined, payFormData());
+
+    expect(result).toBeUndefined();
+    const updatedBox = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(updatedBox.currentBalance.toString()).toBe("75");
+    expect(updatedBox.totalExpenses.toString()).toBe("25");
+    const updatedPayment = await prisma.commitmentPayment.findUniqueOrThrow({ where: { id: payment.id } });
+    expect(updatedPayment.status).toBe("PAID");
+    expect(updatedPayment.paymentDate).not.toBeNull();
+    const transaction = await prisma.financialTransaction.findFirstOrThrow({
+      where: { financialBoxId: box.id, transactionType: "COMMITMENT_PAYMENT" },
+    });
+    expect(transaction).toMatchObject({ direction: "OUT" });
+    expect(transaction.referenceId).toBe(payment.id);
+  });
+
+  it("rejects a payment that would exceed the box's balance, leaving the payment PENDING", async () => {
+    const { box, payment } = await setup();
+    await prisma.financialBox.update({ where: { id: box.id }, data: { currentBalance: "10.000" } });
+
+    const result = await payCommitmentAction(payment.id, undefined, payFormData());
+
+    expect(result?.error).toBeTruthy();
+    const unchanged = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(unchanged.currentBalance.toString()).toBe("10");
+    const unchangedPayment = await prisma.commitmentPayment.findUniqueOrThrow({ where: { id: payment.id } });
+    expect(unchangedPayment.status).toBe("PENDING");
+  });
+
+  it("rejects paying an already-paid commitment payment", async () => {
+    const { payment } = await setup();
+    await payCommitmentAction(payment.id, undefined, payFormData());
+
+    const result = await payCommitmentAction(payment.id, undefined, payFormData());
+
+    expect(result?.error).toBeTruthy();
+  });
+
+  it("rejects paying against an archived box, leaving the payment PENDING", async () => {
+    const { box, payment } = await setup();
+    await prisma.financialBox.update({ where: { id: box.id }, data: { status: "ARCHIVED" } });
+
+    const result = await payCommitmentAction(payment.id, undefined, payFormData());
+
+    expect(result?.error).toBeTruthy();
+    const unchangedPayment = await prisma.commitmentPayment.findUniqueOrThrow({ where: { id: payment.id } });
+    expect(unchangedPayment.status).toBe("PENDING");
+  });
+
+  it("refuses to pay a commitment payment owned by a different user", async () => {
+    const { payment } = await setup();
+    const attacker = await createTestUser("attacker-pay-commitments@example.com");
+    vi.mocked(auth).mockResolvedValue({ user: { id: attacker.id } } as never);
+
+    const result = await payCommitmentAction(payment.id, undefined, payFormData());
+
+    expect(result?.error).toBeTruthy();
+    const unchangedPayment = await prisma.commitmentPayment.findUniqueOrThrow({ where: { id: payment.id } });
+    expect(unchangedPayment.status).toBe("PENDING");
+  });
+
+  it("only allows one of two concurrent pay attempts on the same payment to succeed", async () => {
+    const { box, payment } = await setup();
+
+    // Warm the connection pool so both concurrent calls interleave for real,
+    // rather than serializing behind a cold connection handshake.
+    await Promise.all([prisma.$queryRaw`SELECT 1`, prisma.$queryRaw`SELECT 1`]);
+
+    const [resultA, resultB] = await Promise.all([
+      payCommitmentAction(payment.id, undefined, payFormData()),
+      payCommitmentAction(payment.id, undefined, payFormData()),
+    ]);
+
+    const results = [resultA, resultB];
+    expect(results.filter((r) => r === undefined)).toHaveLength(1);
+    expect(results.filter((r) => r?.error)).toHaveLength(1);
+
+    const finalBox = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(finalBox.currentBalance.toString()).toBe("75");
+    const transactionCount = await prisma.financialTransaction.count({
+      where: { financialBoxId: box.id, transactionType: "COMMITMENT_PAYMENT" },
+    });
+    expect(transactionCount).toBe(1);
   });
 });

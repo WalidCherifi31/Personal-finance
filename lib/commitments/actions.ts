@@ -110,3 +110,68 @@ export async function createCommitmentAction(
 
   revalidateFinancialViews([parsed.data.financialBoxId]);
 }
+
+export async function payCommitmentAction(
+  commitmentPaymentId: string,
+  _prevState: ActionFormState,
+  _formData: FormData,
+): Promise<ActionFormState> {
+  const userId = await requireUserId();
+  let affectedBoxId: string | null = null;
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const payment = await tx.commitmentPayment.findFirst({
+        where: { id: commitmentPaymentId, commitment: { userId } },
+        include: { commitment: true },
+      });
+      if (!payment) throw new Error("Commitment payment not found");
+
+      const paymentDate = new Date();
+      const claimResult = await tx.commitmentPayment.updateMany({
+        where: { id: payment.id, status: "PENDING" },
+        data: { status: "PAID", paymentDate },
+      });
+      if (claimResult.count === 0) {
+        throw new Error("This payment has already been paid");
+      }
+
+      const updateResult = await tx.financialBox.updateMany({
+        where: {
+          id: payment.financialBoxId,
+          userId,
+          status: "ACTIVE",
+          currentBalance: { gte: payment.amount },
+        },
+        data: {
+          currentBalance: { decrement: payment.amount },
+          totalExpenses: { increment: payment.amount },
+        },
+      });
+      if (updateResult.count === 0) {
+        throw new Error("This box doesn't have enough balance for this commitment payment");
+      }
+
+      await tx.financialTransaction.create({
+        data: {
+          userId,
+          financialBoxId: payment.financialBoxId,
+          transactionType: "COMMITMENT_PAYMENT",
+          amount: payment.amount,
+          direction: "OUT",
+          referenceType: "CommitmentPayment",
+          referenceId: payment.id,
+          description: `${payment.commitment.name} payment`,
+          transactionDate: paymentDate,
+        },
+      });
+
+      affectedBoxId = payment.financialBoxId;
+    });
+  } catch (error) {
+    if (error instanceof Error) return { error: error.message };
+    throw error;
+  }
+
+  revalidateFinancialViews(affectedBoxId ? [affectedBoxId] : []);
+}
