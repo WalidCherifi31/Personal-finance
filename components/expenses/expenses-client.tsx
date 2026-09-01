@@ -79,6 +79,7 @@ export function ExpensesClient({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search descriptions"
+              aria-label="Search expenses"
             />
             <Select
               size="sm"
@@ -86,6 +87,7 @@ export function ExpensesClient({
               value={boxFilter}
               onChange={(e) => setBoxFilter(e.target.value)}
               options={activeBoxes.map((box) => ({ value: box.id, label: box.name }))}
+              aria-label="Filter by box"
             />
             <Select
               size="sm"
@@ -93,10 +95,23 @@ export function ExpensesClient({
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
               options={categories.map((cat) => ({ value: cat.id, label: cat.name }))}
+              aria-label="Filter by category"
             />
           </div>
 
-          {filtered.length === 0 ? (
+          {expenses.length === 0 ? (
+            <EmptyState
+              icon="receipt"
+              message="No expenses yet"
+              action={
+                categories.length === 0 ? (
+                  <Button onClick={() => setCategoryDrawerOpen(true)}>Add category</Button>
+                ) : (
+                  <Button onClick={() => setExpenseDrawerOpen(true)}>Add expense</Button>
+                )
+              }
+            />
+          ) : filtered.length === 0 ? (
             <EmptyState icon="receipt" message="No expenses match these filters" />
           ) : (
             <div className="overflow-hidden rounded-2xl border border-border-subtle">

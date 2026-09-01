@@ -131,15 +131,17 @@ export async function recordManualAdjustmentAction(
       const box = await tx.financialBox.findFirst({ where: { id: boxId, userId } });
       if (!box) throw new Error("Box not found");
 
-      const newBalance = box.currentBalance.add(amount);
-      if (newBalance.isNegative()) {
+      const updateResult = await tx.financialBox.updateMany({
+        where: {
+          id: boxId,
+          userId,
+          ...(amount.isNegative() ? { currentBalance: { gte: amount.abs() } } : {}),
+        },
+        data: { currentBalance: { increment: amount } },
+      });
+      if (updateResult.count === 0) {
         throw new Error("This adjustment would make the box balance negative");
       }
-
-      await tx.financialBox.update({
-        where: { id: boxId },
-        data: { currentBalance: newBalance },
-      });
 
       await tx.financialTransaction.create({
         data: {

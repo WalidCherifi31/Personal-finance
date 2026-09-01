@@ -40,6 +40,7 @@ const expenseSchema = z.object({
   categoryId: z.string().min(1, "Select a category"),
   amount: z
     .string()
+    .trim()
     .refine((v) => !Number.isNaN(Number(v)) && Number(v) > 0, "Enter a valid amount"),
   date: z.string().min(1, "Date is required"),
   description: z.string().trim().optional(),

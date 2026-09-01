@@ -11,7 +11,7 @@ export default async function ExpensesPage() {
   const [expenses, categories, activeBoxes] = await Promise.all([
     prisma.expense.findMany({
       where: { userId },
-      orderBy: { date: "desc" },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       include: { category: true, financialBox: true },
     }),
     prisma.expenseCategory.findMany({ where: { userId }, orderBy: { name: "asc" } }),

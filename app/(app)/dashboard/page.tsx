@@ -76,7 +76,7 @@ export default async function DashboardPage() {
     else bucket.out += Number(tx.amount);
   }
   const monthLabels = Array.from(monthBuckets.keys()).map((key) => {
-    const [year, month] = key.split("-").map(Number);
+    const month = Number(key.split("-")[1]);
     return {
       label: MONTH_NAMES[month],
       ...monthBuckets.get(key)!,

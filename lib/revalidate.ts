@@ -7,4 +7,5 @@ export function revalidateFinancialViews(boxIds: string[]) {
   }
   revalidatePath("/dashboard");
   revalidatePath("/income");
+  revalidatePath("/expenses");
 }
