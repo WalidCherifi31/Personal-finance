@@ -11,6 +11,7 @@ import { formatDate } from "@/lib/dates";
 import { useActionSuccess } from "@/lib/hooks/use-action-success";
 import { payCommitmentAction } from "@/lib/commitments/actions";
 import type { ActionFormState } from "@/lib/auth/action-form-state";
+import { CreateCommitmentDrawer } from "./create-commitment-drawer";
 
 export interface CommitmentListItem {
   id: string;
@@ -56,11 +57,14 @@ function PayButton({ paymentId }: { paymentId: string }) {
 export function CommitmentsClient({
   commitments,
   payments,
+  activeBoxes,
 }: {
   commitments: CommitmentListItem[];
   payments: CommitmentPaymentListItem[];
+  activeBoxes: { id: string; name: string }[];
 }) {
   const [tab, setTab] = useState("upcoming");
+  const [createOpen, setCreateOpen] = useState(false);
   const today = useMemo(() => new Date(), []);
 
   const stats = useMemo(() => {
@@ -108,7 +112,7 @@ export function CommitmentsClient({
           <h1 className="text-display font-extrabold tracking-tight text-text-strong">Commitments</h1>
           <p className="mt-1 text-text-secondary">Recurring monthly obligations, tracked to payment.</p>
         </div>
-        <Button>Create commitment</Button>
+        <Button onClick={() => setCreateOpen(true)}>Create commitment</Button>
       </div>
 
       <div className="grid grid-cols-4 gap-4">
@@ -141,7 +145,11 @@ export function CommitmentsClient({
       />
 
       {payments.length === 0 ? (
-        <EmptyState icon="calendar" message="No commitments yet" action={<Button>Create commitment</Button>} />
+        <EmptyState
+          icon="calendar"
+          message="No commitments yet"
+          action={<Button onClick={() => setCreateOpen(true)}>Create commitment</Button>}
+        />
       ) : rows.length === 0 ? (
         <EmptyState
           icon="calendar"
@@ -192,6 +200,8 @@ export function CommitmentsClient({
           })}
         </div>
       )}
+
+      <CreateCommitmentDrawer open={createOpen} onClose={() => setCreateOpen(false)} activeBoxes={activeBoxes} />
     </div>
   );
 }

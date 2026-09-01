@@ -12,7 +12,7 @@ export default async function CommitmentsPage() {
   if (!session?.user?.id) redirect("/sign-in");
   const userId = session.user.id;
 
-  const [commitments, payments] = await Promise.all([
+  const [commitments, payments, activeBoxes] = await Promise.all([
     prisma.commitment.findMany({ where: { userId }, orderBy: { name: "asc" } }),
     prisma.commitmentPayment.findMany({
       where: { commitment: { userId } },
@@ -20,6 +20,7 @@ export default async function CommitmentsPage() {
       take: 500,
       include: { commitment: true, financialBox: true },
     }),
+    prisma.financialBox.findMany({ where: { userId, status: "ACTIVE" }, orderBy: { name: "asc" } }),
   ]);
 
   const commitmentItems: CommitmentListItem[] = commitments.map((c) => ({
@@ -41,5 +42,11 @@ export default async function CommitmentsPage() {
     paymentDate: p.paymentDate ? p.paymentDate.toISOString() : null,
   }));
 
-  return <CommitmentsClient commitments={commitmentItems} payments={paymentItems} />;
+  return (
+    <CommitmentsClient
+      commitments={commitmentItems}
+      payments={paymentItems}
+      activeBoxes={activeBoxes.map((box) => ({ id: box.id, name: box.name }))}
+    />
+  );
 }
