@@ -7,6 +7,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
 import { formatAmount } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
+import { AddExpenseDrawer } from "./add-expense-drawer";
 import { ExpenseCategoryDrawer } from "./expense-category-drawer";
 
 export interface ExpenseListItem {
@@ -38,6 +39,7 @@ export function ExpensesClient({
   const [boxFilter, setBoxFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [categoryDrawerOpen, setCategoryDrawerOpen] = useState(false);
+  const [expenseDrawerOpen, setExpenseDrawerOpen] = useState(false);
 
   const filtered = useMemo(() => {
     return expenses.filter((exp) => {
@@ -67,7 +69,7 @@ export function ExpensesClient({
           <h1 className="text-display font-extrabold tracking-tight text-text-strong">Expenses</h1>
           <p className="mt-1 text-text-secondary">Track spending from your financial boxes.</p>
         </div>
-        <Button>Add expense</Button>
+        <Button onClick={() => setExpenseDrawerOpen(true)}>Add expense</Button>
       </div>
 
       <div className="grid grid-cols-[1fr_300px] gap-4">
@@ -150,6 +152,12 @@ export function ExpensesClient({
       </div>
 
       <ExpenseCategoryDrawer open={categoryDrawerOpen} onClose={() => setCategoryDrawerOpen(false)} />
+      <AddExpenseDrawer
+        open={expenseDrawerOpen}
+        onClose={() => setExpenseDrawerOpen(false)}
+        activeBoxes={activeBoxes}
+        categories={categories}
+      />
     </div>
   );
 }
