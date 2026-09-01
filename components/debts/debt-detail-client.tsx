@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatAmount } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
+import { RecordDebtPaymentDrawer } from "./record-debt-payment-drawer";
 
 export interface DebtDetailData {
   id: string;
@@ -23,8 +25,15 @@ export interface DebtDetailData {
   }[];
 }
 
-export function DebtDetailClient({ debt }: { debt: DebtDetailData }) {
+export function DebtDetailClient({
+  debt,
+  activeBoxes,
+}: {
+  debt: DebtDetailData;
+  activeBoxes: { id: string; name: string }[];
+}) {
   const totalPaid = Number(debt.originalAmount) - Number(debt.remainingAmount);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
     <div className="flex flex-col gap-6">
@@ -39,7 +48,7 @@ export function DebtDetailClient({ debt }: { debt: DebtDetailData }) {
             {debt.personName} · {debt.direction === "I_OWE" ? "You owe" : "Owed to you"}
           </p>
         </div>
-        <Button>Record payment</Button>
+        <Button onClick={() => setDrawerOpen(true)}>Record payment</Button>
       </div>
 
       <div className="grid grid-cols-4 gap-4">
@@ -88,6 +97,13 @@ export function DebtDetailClient({ debt }: { debt: DebtDetailData }) {
           ))}
         </div>
       )}
+
+      <RecordDebtPaymentDrawer
+        debtId={debt.id}
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        activeBoxes={activeBoxes}
+      />
     </div>
   );
 }

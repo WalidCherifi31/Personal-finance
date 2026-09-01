@@ -16,11 +16,14 @@ export default async function DebtDetailPage({
   const debt = await prisma.debt.findFirst({ where: { id: debtId, userId: session.user.id } });
   if (!debt) notFound();
 
-  const payments = await prisma.debtPayment.findMany({
-    where: { debtId: debt.id },
-    orderBy: { paymentDate: "desc" },
-    include: { financialBox: true },
-  });
+  const [payments, activeBoxes] = await Promise.all([
+    prisma.debtPayment.findMany({
+      where: { debtId: debt.id },
+      orderBy: { paymentDate: "desc" },
+      include: { financialBox: true },
+    }),
+    prisma.financialBox.findMany({ where: { userId: session.user.id, status: "ACTIVE" }, orderBy: { name: "asc" } }),
+  ]);
 
   const data: DebtDetailData = {
     id: debt.id,
@@ -39,5 +42,10 @@ export default async function DebtDetailPage({
     })),
   };
 
-  return <DebtDetailClient debt={data} />;
+  return (
+    <DebtDetailClient
+      debt={data}
+      activeBoxes={activeBoxes.map((box) => ({ id: box.id, name: box.name }))}
+    />
+  );
 }
