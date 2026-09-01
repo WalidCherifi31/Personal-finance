@@ -12,16 +12,23 @@ export default async function CommitmentsPage() {
   if (!session?.user?.id) redirect("/sign-in");
   const userId = session.user.id;
 
-  const [commitments, payments, activeBoxes] = await Promise.all([
+  const [commitments, pendingPayments, paidPayments, activeBoxes] = await Promise.all([
     prisma.commitment.findMany({ where: { userId }, orderBy: { name: "asc" } }),
     prisma.commitmentPayment.findMany({
-      where: { commitment: { userId } },
-      orderBy: [{ dueDate: "desc" }, { createdAt: "desc" }],
+      where: { commitment: { userId }, status: "PENDING" },
+      orderBy: { dueDate: "asc" },
+      take: 500,
+      include: { commitment: true, financialBox: true },
+    }),
+    prisma.commitmentPayment.findMany({
+      where: { commitment: { userId }, status: "PAID" },
+      orderBy: [{ paymentDate: "desc" }, { dueDate: "desc" }],
       take: 500,
       include: { commitment: true, financialBox: true },
     }),
     prisma.financialBox.findMany({ where: { userId, status: "ACTIVE" }, orderBy: { name: "asc" } }),
   ]);
+  const payments = [...pendingPayments, ...paidPayments];
 
   const commitmentItems: CommitmentListItem[] = commitments.map((c) => ({
     id: c.id,

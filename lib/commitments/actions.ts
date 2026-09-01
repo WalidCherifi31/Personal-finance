@@ -72,6 +72,9 @@ export async function createCommitmentAction(
       error: "This date range and due day would generate no payments — adjust the due day or extend the end date",
     };
   }
+  if (dueDates.length > 360) {
+    return { error: "This commitment's date range is too long — the maximum is 30 years (360 monthly payments)" };
+  }
 
   try {
     await prisma.$transaction(async (tx) => {

@@ -76,6 +76,18 @@ export async function archiveBoxAction(
     };
   }
 
+  const pendingCommitments = await prisma.commitment.findMany({
+    where: { userId, financialBoxId: boxId, payments: { some: { status: "PENDING" } } },
+    select: { name: true },
+  });
+  if (pendingCommitments.length > 0) {
+    return {
+      error: `Cannot archive: this box has pending commitment payments for ${pendingCommitments
+        .map((c) => c.name)
+        .join(", ")}. Pay off or wait for those commitments first.`,
+    };
+  }
+
   const result = await prisma.financialBox.updateMany({
     where: { id: boxId, userId },
     data: { status: "ARCHIVED" },

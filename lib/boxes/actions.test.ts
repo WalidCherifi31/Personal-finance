@@ -173,6 +173,41 @@ describe("archiveBoxAction and restoreBoxAction", () => {
     expect(unchanged.status).toBe("ACTIVE");
   });
 
+  it("refuses to archive a box with pending commitment payments", async () => {
+    const user = await createTestUser();
+    vi.mocked(auth).mockResolvedValue({ user: { id: user.id } } as never);
+    const box = await prisma.financialBox.create({
+      data: { userId: user.id, name: "Rent" },
+    });
+    const commitment = await prisma.commitment.create({
+      data: {
+        userId: user.id,
+        financialBoxId: box.id,
+        name: "Rent",
+        monthlyAmount: "250.000",
+        startDate: new Date("2026-01-01"),
+        endDate: new Date("2026-12-31"),
+        dueDay: 1,
+      },
+    });
+    await prisma.commitmentPayment.create({
+      data: {
+        commitmentId: commitment.id,
+        financialBoxId: box.id,
+        amount: "250.000",
+        dueDate: new Date("2026-09-01"),
+        status: "PENDING",
+      },
+    });
+
+    const result = await archiveBoxAction(box.id, undefined, new FormData());
+
+    expect(result?.error).toBeTruthy();
+    expect(result?.error).toContain("Rent");
+    const unchanged = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(unchanged.status).toBe("ACTIVE");
+  });
+
   it("refuses to restore a box owned by a different user", async () => {
     const owner = await createTestUser();
     const attacker = await prisma.user.create({

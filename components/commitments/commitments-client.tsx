@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -8,9 +8,7 @@ import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { useToast } from "@/components/ui/toast";
 import { formatAmount } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
-import { useActionSuccess } from "@/lib/hooks/use-action-success";
 import { payCommitmentAction } from "@/lib/commitments/actions";
-import type { ActionFormState } from "@/lib/auth/action-form-state";
 import { CreateCommitmentDrawer } from "./create-commitment-drawer";
 
 export interface CommitmentListItem {
@@ -37,20 +35,29 @@ function monthKey(date: Date): string {
 }
 
 function PayButton({ paymentId }: { paymentId: string }) {
-  const [state, formAction, pending] = useActionState<ActionFormState, FormData>(
-    payCommitmentAction.bind(null, paymentId),
-    undefined,
-  );
+  const [error, setError] = useState<string | undefined>();
+  const [pending, startTransition] = useTransition();
   const { show } = useToast();
-  useActionSuccess(pending, Boolean(state?.error), () => show("Payment recorded"));
+
+  function handlePay() {
+    startTransition(async () => {
+      const result = await payCommitmentAction(paymentId, undefined, new FormData());
+      if (result?.error) {
+        setError(result.error);
+      } else {
+        setError(undefined);
+        show("Payment recorded");
+      }
+    });
+  }
 
   return (
-    <form action={formAction} className="flex flex-col items-end gap-2">
-      <Button type="submit" variant="secondary" size="sm" disabled={pending}>
+    <div className="flex flex-col items-end gap-2">
+      <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={handlePay}>
         {pending ? "Paying…" : "Pay"}
       </Button>
-      {state?.error ? <ErrorBanner message={state.error} /> : null}
-    </form>
+      {error ? <ErrorBanner message={error} /> : null}
+    </div>
   );
 }
 

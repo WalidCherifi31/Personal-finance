@@ -122,6 +122,25 @@ describe("createCommitmentAction", () => {
     await expect(prisma.commitment.findFirst({ where: { financialBoxId: box.id } })).resolves.toBeNull();
   });
 
+  it("rejects a date range spanning more than 30 years", async () => {
+    const { box } = await setup();
+
+    const result = await createCommitmentAction(
+      undefined,
+      commitmentFormData({
+        name: "Too long",
+        financialBoxId: box.id,
+        monthlyAmount: "10.000",
+        startDate: "2026-01-01",
+        endDate: "2060-01-01",
+        dueDay: "1",
+      }),
+    );
+
+    expect(result?.error).toBeTruthy();
+    await expect(prisma.commitment.findFirst({ where: { financialBoxId: box.id } })).resolves.toBeNull();
+  });
+
   it("rejects a start date after the end date", async () => {
     const { box } = await setup();
 
