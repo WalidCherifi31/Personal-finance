@@ -2,6 +2,7 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { IconButton } from "@/components/ui/icon-button";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
@@ -137,7 +138,9 @@ export function AllocationRulesEditor({
         className="mt-4"
       >
         {state?.error ? (
-          <p className="mb-3 rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{state.error}</p>
+          <div className="mb-3">
+            <ErrorBanner message={state.error} />
+          </div>
         ) : null}
         <Button type="submit" disabled={pending || !isValidTotal || rules.length === 0}>
           {pending ? "Saving…" : "Save changes"}

@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { signUpAction } from "./actions";
 
 export default function SignUpPage() {
@@ -56,11 +57,7 @@ export default function SignUpPage() {
           />
         </label>
 
-        {state?.error ? (
-          <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-600">
-            {state.error}
-          </p>
-        ) : null}
+        {state?.error ? <ErrorBanner message={state.error} /> : null}
 
         <Button type="submit" size="lg" fullWidth disabled={pending}>
           {pending ? "Creating account…" : "Create account"}
