@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 
-export function revalidateFinancialViews(boxIds: string[]) {
+export function revalidateFinancialViews(boxIds: string[], debtIds: string[] = []) {
   revalidatePath("/boxes");
   for (const boxId of boxIds) {
     revalidatePath(`/boxes/${boxId}`);
@@ -9,4 +9,8 @@ export function revalidateFinancialViews(boxIds: string[]) {
   revalidatePath("/income");
   revalidatePath("/expenses");
   revalidatePath("/commitments");
+  revalidatePath("/debts");
+  for (const debtId of debtIds) {
+    revalidatePath(`/debts/${debtId}`);
+  }
 }
