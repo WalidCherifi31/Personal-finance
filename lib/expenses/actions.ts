@@ -76,8 +76,20 @@ export async function createExpenseAction(
       });
       if (!category) throw new Error("Category not found");
 
-      const newBalance = box.currentBalance.sub(amount);
-      if (newBalance.isNegative()) {
+      const updateResult = await tx.financialBox.updateMany({
+        where: {
+          id: box.id,
+          userId,
+          status: "ACTIVE",
+          currentBalance: { gte: amount },
+        },
+        data: {
+          currentBalance: { decrement: amount },
+          totalExpenses: { increment: amount },
+        },
+      });
+
+      if (updateResult.count === 0) {
         throw new Error("This box doesn't have enough balance for this expense");
       }
 
@@ -89,14 +101,6 @@ export async function createExpenseAction(
           amount,
           date: new Date(parsed.data.date),
           description: parsed.data.description,
-        },
-      });
-
-      await tx.financialBox.update({
-        where: { id: box.id },
-        data: {
-          currentBalance: { decrement: amount },
-          totalExpenses: { increment: amount },
         },
       });
 

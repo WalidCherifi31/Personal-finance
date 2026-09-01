@@ -191,4 +191,31 @@ describe("createExpenseAction", () => {
     expect(result?.error).toBeTruthy();
     await expect(prisma.expense.findFirst({ where: { financialBoxId: box.id } })).resolves.toBeNull();
   });
+
+  it("only allows one of two concurrent expenses to succeed when the box can cover only one", async () => {
+    const { box, category } = await setup();
+
+    const [resultA, resultB] = await Promise.all([
+      createExpenseAction(
+        undefined,
+        expenseFormData({ financialBoxId: box.id, categoryId: category.id, amount: "60.000", date: "2026-08-30" }),
+      ),
+      createExpenseAction(
+        undefined,
+        expenseFormData({ financialBoxId: box.id, categoryId: category.id, amount: "60.000", date: "2026-08-30" }),
+      ),
+    ]);
+
+    const results = [resultA, resultB];
+    const succeeded = results.filter((r) => r === undefined);
+    const failed = results.filter((r) => r?.error);
+    expect(succeeded).toHaveLength(1);
+    expect(failed).toHaveLength(1);
+
+    const finalBox = await prisma.financialBox.findUniqueOrThrow({ where: { id: box.id } });
+    expect(finalBox.currentBalance.toString()).toBe("40");
+    expect(finalBox.currentBalance.isNegative()).toBe(false);
+    const expenseCount = await prisma.expense.count({ where: { financialBoxId: box.id } });
+    expect(expenseCount).toBe(1);
+  });
 });
