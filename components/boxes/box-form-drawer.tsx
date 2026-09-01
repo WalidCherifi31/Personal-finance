@@ -4,7 +4,8 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { useToast } from "@/components/ui/toast";
-import { createBoxAction, updateBoxAction, type BoxFormState } from "@/lib/boxes/actions";
+import { createBoxAction, updateBoxAction } from "@/lib/boxes/actions";
+import type { ActionFormState } from "@/lib/auth/action-form-state";
 import { useActionSuccess } from "@/lib/hooks/use-action-success";
 
 interface BoxFormDrawerProps {
@@ -16,7 +17,7 @@ interface BoxFormDrawerProps {
 
 export function BoxFormDrawer({ open, onClose, mode, box }: BoxFormDrawerProps) {
   const action = mode === "edit" && box ? updateBoxAction.bind(null, box.id) : createBoxAction;
-  const [state, formAction, pending] = useActionState<BoxFormState, FormData>(action, undefined);
+  const [state, formAction, pending] = useActionState<ActionFormState, FormData>(action, undefined);
   const { show } = useToast();
 
   useActionSuccess(pending, Boolean(state?.error), () => {

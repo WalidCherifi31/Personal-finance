@@ -4,7 +4,8 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { useToast } from "@/components/ui/toast";
-import { recordManualAdjustmentAction, type BoxFormState } from "@/lib/boxes/actions";
+import { recordManualAdjustmentAction } from "@/lib/boxes/actions";
+import type { ActionFormState } from "@/lib/auth/action-form-state";
 import { useActionSuccess } from "@/lib/hooks/use-action-success";
 
 export function ManualAdjustmentDrawer({
@@ -16,7 +17,7 @@ export function ManualAdjustmentDrawer({
   open: boolean;
   onClose: () => void;
 }) {
-  const [state, formAction, pending] = useActionState<BoxFormState, FormData>(
+  const [state, formAction, pending] = useActionState<ActionFormState, FormData>(
     recordManualAdjustmentAction.bind(null, boxId),
     undefined,
   );

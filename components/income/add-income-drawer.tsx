@@ -7,7 +7,8 @@ import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { useActionSuccess } from "@/lib/hooks/use-action-success";
 import { formatAmount } from "@/lib/money";
-import { recordIncomeTransactionAction, type IncomeFormState } from "@/lib/income/actions";
+import { recordIncomeTransactionAction } from "@/lib/income/actions";
+import type { ActionFormState } from "@/lib/auth/action-form-state";
 
 export interface CompleteIncomeTypeOption {
   id: string;
@@ -24,7 +25,7 @@ export function AddIncomeDrawer({
   onClose: () => void;
   completeIncomeTypes: CompleteIncomeTypeOption[];
 }) {
-  const [state, formAction, pending] = useActionState<IncomeFormState, FormData>(
+  const [state, formAction, pending] = useActionState<ActionFormState, FormData>(
     recordIncomeTransactionAction,
     undefined,
   );

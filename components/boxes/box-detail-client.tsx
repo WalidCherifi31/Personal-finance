@@ -6,7 +6,8 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
-import { archiveBoxAction, type BoxFormState } from "@/lib/boxes/actions";
+import { archiveBoxAction } from "@/lib/boxes/actions";
+import type { ActionFormState } from "@/lib/auth/action-form-state";
 import { BoxFormDrawer } from "./box-form-drawer";
 import { ManualAdjustmentDrawer } from "./manual-adjustment-drawer";
 
@@ -31,7 +32,7 @@ export interface BoxDetailData {
 }
 
 function ArchiveButton({ boxId }: { boxId: string }) {
-  const [state, formAction, pending] = useActionState<BoxFormState, FormData>(
+  const [state, formAction, pending] = useActionState<ActionFormState, FormData>(
     archiveBoxAction.bind(null, boxId),
     undefined,
   );

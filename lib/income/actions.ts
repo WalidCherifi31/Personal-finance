@@ -5,8 +5,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { revalidateFinancialViews } from "@/lib/revalidate";
 import { requireUserId } from "@/lib/auth/require-user-id";
-
-export type IncomeFormState = { error?: string } | undefined;
+import type { ActionFormState } from "@/lib/auth/action-form-state";
 
 const incomeTypeSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),
@@ -14,9 +13,9 @@ const incomeTypeSchema = z.object({
 });
 
 export async function createIncomeTypeAction(
-  _prevState: IncomeFormState,
+  _prevState: ActionFormState,
   formData: FormData,
-): Promise<IncomeFormState> {
+): Promise<ActionFormState> {
   const userId = await requireUserId();
   const parsed = incomeTypeSchema.safeParse({
     name: formData.get("name"),
@@ -46,9 +45,9 @@ const rulesSchema = z.array(ruleInputSchema).min(1, "Add at least one box before
 
 export async function saveAllocationRulesAction(
   incomeTypeId: string,
-  _prevState: IncomeFormState,
+  _prevState: ActionFormState,
   formData: FormData,
-): Promise<IncomeFormState> {
+): Promise<ActionFormState> {
   const userId = await requireUserId();
 
   const incomeType = await prisma.incomeType.findFirst({ where: { id: incomeTypeId, userId } });
@@ -109,9 +108,9 @@ const incomeTransactionSchema = z.object({
 });
 
 export async function recordIncomeTransactionAction(
-  _prevState: IncomeFormState,
+  _prevState: ActionFormState,
   formData: FormData,
-): Promise<IncomeFormState> {
+): Promise<ActionFormState> {
   const userId = await requireUserId();
   const parsed = incomeTransactionSchema.safeParse({
     incomeTypeId: formData.get("incomeTypeId"),

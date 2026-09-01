@@ -7,7 +7,8 @@ import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { useActionSuccess } from "@/lib/hooks/use-action-success";
 import { formatAmount } from "@/lib/money";
-import { saveAllocationRulesAction, type IncomeFormState } from "@/lib/income/actions";
+import { saveAllocationRulesAction } from "@/lib/income/actions";
+import type { ActionFormState } from "@/lib/auth/action-form-state";
 
 const SAMPLE_BASE = 1000;
 
@@ -31,7 +32,7 @@ export function AllocationRulesEditor({
 }) {
   const [rules, setRules] = useState<EditableRule[]>(initialRules);
   const [boxToAdd, setBoxToAdd] = useState("");
-  const [state, formAction, pending] = useActionState<IncomeFormState, FormData>(
+  const [state, formAction, pending] = useActionState<ActionFormState, FormData>(
     saveAllocationRulesAction.bind(null, incomeTypeId),
     undefined,
   );

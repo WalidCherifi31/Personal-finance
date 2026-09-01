@@ -5,8 +5,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { revalidateFinancialViews } from "@/lib/revalidate";
 import { requireUserId } from "@/lib/auth/require-user-id";
-
-export type BoxFormState = { error?: string } | undefined;
+import type { ActionFormState } from "@/lib/auth/action-form-state";
 
 const boxSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),
@@ -14,9 +13,9 @@ const boxSchema = z.object({
 });
 
 export async function createBoxAction(
-  _prevState: BoxFormState,
+  _prevState: ActionFormState,
   formData: FormData,
-): Promise<BoxFormState> {
+): Promise<ActionFormState> {
   const userId = await requireUserId();
   const parsed = boxSchema.safeParse({
     name: formData.get("name"),
@@ -35,9 +34,9 @@ export async function createBoxAction(
 
 export async function updateBoxAction(
   boxId: string,
-  _prevState: BoxFormState,
+  _prevState: ActionFormState,
   formData: FormData,
-): Promise<BoxFormState> {
+): Promise<ActionFormState> {
   const userId = await requireUserId();
   const parsed = boxSchema.safeParse({
     name: formData.get("name"),
@@ -60,9 +59,9 @@ export async function updateBoxAction(
 
 export async function archiveBoxAction(
   boxId: string,
-  _prevState: BoxFormState,
+  _prevState: ActionFormState,
   _formData: FormData,
-): Promise<BoxFormState> {
+): Promise<ActionFormState> {
   const userId = await requireUserId();
 
   const referencingTypes = await prisma.incomeType.findMany({
@@ -89,9 +88,9 @@ export async function archiveBoxAction(
 
 export async function restoreBoxAction(
   boxId: string,
-  _prevState: BoxFormState,
+  _prevState: ActionFormState,
   _formData: FormData,
-): Promise<BoxFormState> {
+): Promise<ActionFormState> {
   const userId = await requireUserId();
   const result = await prisma.financialBox.updateMany({
     where: { id: boxId, userId },
@@ -113,9 +112,9 @@ const adjustmentSchema = z.object({
 
 export async function recordManualAdjustmentAction(
   boxId: string,
-  _prevState: BoxFormState,
+  _prevState: ActionFormState,
   formData: FormData,
-): Promise<BoxFormState> {
+): Promise<ActionFormState> {
   const userId = await requireUserId();
   const parsed = adjustmentSchema.safeParse({
     amount: formData.get("amount"),

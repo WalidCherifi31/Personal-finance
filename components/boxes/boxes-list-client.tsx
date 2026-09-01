@@ -9,7 +9,8 @@ import { Icon } from "@/components/ui/icon";
 import { useToast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
-import { restoreBoxAction, type BoxFormState } from "@/lib/boxes/actions";
+import { restoreBoxAction } from "@/lib/boxes/actions";
+import type { ActionFormState } from "@/lib/auth/action-form-state";
 import { BoxFormDrawer } from "./box-form-drawer";
 
 export interface BoxListItem {
@@ -22,7 +23,7 @@ export interface BoxListItem {
 }
 
 function RestoreButton({ boxId }: { boxId: string }) {
-  const [, formAction, pending] = useActionState<BoxFormState, FormData>(
+  const [, formAction, pending] = useActionState<ActionFormState, FormData>(
     restoreBoxAction.bind(null, boxId),
     undefined,
   );

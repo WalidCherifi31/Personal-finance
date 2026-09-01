@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { useToast } from "@/components/ui/toast";
 import { useActionSuccess } from "@/lib/hooks/use-action-success";
-import { createIncomeTypeAction, type IncomeFormState } from "@/lib/income/actions";
+import { createIncomeTypeAction } from "@/lib/income/actions";
+import type { ActionFormState } from "@/lib/auth/action-form-state";
 
 export function IncomeTypeFormDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [state, formAction, pending] = useActionState<IncomeFormState, FormData>(
+  const [state, formAction, pending] = useActionState<ActionFormState, FormData>(
     createIncomeTypeAction,
     undefined,
   );
