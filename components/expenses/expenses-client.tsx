@@ -7,6 +7,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
 import { formatAmount } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
+import { ExpenseCategoryDrawer } from "./expense-category-drawer";
 
 export interface ExpenseListItem {
   id: string;
@@ -36,6 +37,7 @@ export function ExpensesClient({
   const [search, setSearch] = useState("");
   const [boxFilter, setBoxFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [categoryDrawerOpen, setCategoryDrawerOpen] = useState(false);
 
   const filtered = useMemo(() => {
     return expenses.filter((exp) => {
@@ -126,7 +128,9 @@ export function ExpensesClient({
         <div className="rounded-2xl border border-border-subtle p-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-text-strong">Categories</h3>
-            <button className="text-sm text-text-link">Add</button>
+            <button className="text-sm text-text-link" onClick={() => setCategoryDrawerOpen(true)}>
+              Add
+            </button>
           </div>
           <div className="mt-3 flex flex-col gap-2">
             {categories.length === 0 ? (
@@ -144,6 +148,8 @@ export function ExpensesClient({
           </div>
         </div>
       </div>
+
+      <ExpenseCategoryDrawer open={categoryDrawerOpen} onClose={() => setCategoryDrawerOpen(false)} />
     </div>
   );
 }
