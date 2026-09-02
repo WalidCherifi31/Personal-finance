@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+*.md
+.vscode
+.idea
+coverage
+.DS_Store
+npm-debug.log*
+.superpowers
+.dockerignore
+Dockerfile
