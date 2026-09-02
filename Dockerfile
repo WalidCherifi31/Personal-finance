@@ -32,11 +32,13 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
-# Full node_modules + prisma/ (schema + migrations) so `prisma migrate deploy` can run
-# from this image at deploy time. The standalone output above already has its own
-# pruned node_modules for `node server.js`; this overlay is only for the CLI migrate path.
+# Full node_modules + prisma/ (schema + migrations) + prisma.config.ts so `prisma
+# migrate deploy` can run from this image at deploy time. The standalone output above
+# already has its own pruned node_modules for `node server.js`; this overlay is only
+# for the CLI migrate path. prisma.config.ts (not prisma/*) holds the datasource url.
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
+COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
 
 USER nextjs
 
