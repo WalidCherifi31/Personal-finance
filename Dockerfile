@@ -13,7 +13,7 @@ COPY . .
 # Placeholder only — prisma.config.ts requires DATABASE_URL to resolve for
 # `prisma generate`/build even though no DB connection is made at build time.
 # The real value is injected as a runtime env var and takes over at container start.
-ENV DATABASE_URL="postgresql://user:password@localhost:5432/db"
+ENV DATABASE_URL="postgres://postgres:yL9iDNfDrrvAxYTPCimoNyzdksHciL08JNDsweEdv9WIA7wrXP7xxdyt6VqSAQDj@wed3wiuf6akn9njbrk8tae83:5432/postgres"
 RUN npx prisma generate
 RUN npm run build
 
